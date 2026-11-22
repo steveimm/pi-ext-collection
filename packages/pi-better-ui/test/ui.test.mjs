@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { convertToLlm, prepareBranchEntries, SessionManager, UserMessageComponent } from "@earendil-works/pi-coding-agent";
-import { ScrollView, stripTerminalSequences, Text, TuiAltScreen, VStack, visibleWidth } from "@earendil-works/pi-tui";
-import { attachStickyPrompt, findPrompts, promptAbove } from "../sticky.ts";
+import { AssistantMessageComponent, convertToLlm, initTheme, prepareBranchEntries, SessionManager, UserMessageComponent } from "@earendil-works/pi-coding-agent";
+import { Container, ScrollView, stripTerminalSequences, Text, TuiAltScreen, VStack, visibleWidth } from "@earendil-works/pi-tui";
+import { attachStickyPrompt, findMessages, promptAbove } from "../sticky.ts";
 import { completionText, formatDuration, registerTiming, timingEntryType } from "../timing.ts";
 
 const { renderLayoutFrame } = await import(new URL("./layout.js", import.meta.resolve("@earendil-works/pi-tui")));
@@ -50,7 +50,7 @@ test("prompt selection follows the first visible answer and hides while its prom
 		{ component: {}, height: 1 }, { component: user(), height: 3 }, { component: {}, height: 1 },
 		{ component: user(), height: 1 }, { component: {}, height: 1 },
 	] } };
-	const prompts = findPrompts(document, ["header", begin + " ", "First\tquestion", " " + end, "answer", begin + "Second question" + end, begin + "assistant" + end]);
+	const { prompts } = findMessages(document, ["header", begin + " ", "First\tquestion", " " + end, "answer", begin + "Second question" + end, begin + "assistant" + end]);
 	assert.equal(prompts.length, 2);
 	assert.equal(promptAbove(prompts, 0), undefined);
 	assert.equal(promptAbove(prompts, 2), undefined);
@@ -105,6 +105,64 @@ test("sticky prompts handle live growth, narrow windows, long Unicode input, and
 	v.terminal.columns = 40;
 	lines = ["New session"];
 	assert.equal(v.frame().lines[0], "New session");
+});
+
+test("response navigation skips user, tool, and thinking-only content and handles short final replies", t => {
+	initTheme("dark");
+	const document = new Container();
+	const answer = (text, thinking = "") => new AssistantMessageComponent({ role: "assistant", stopReason: "stop", content: [
+		...(thinking ? [{ type: "thinking", thinking }] : []), { type: "text", text },
+	] });
+	document.addChild(new UserMessageComponent("First question"));
+	document.addChild(answer("FIRST\n\n" + "first body\n\n".repeat(20), "Reasoning before the answer"));
+	document.addChild(new Text("Tool output", 0, 0));
+	document.addChild(new AssistantMessageComponent({ role: "assistant", stopReason: "toolUse", content: [
+		{ type: "thinking", thinking: "More reasoning" }, { type: "toolCall", id: "tool", name: "bash", arguments: {} },
+	] }));
+	document.addChild(new UserMessageComponent("Second question"));
+	document.addChild(answer("SECOND\n\n" + "second body\n\n".repeat(20)));
+	document.addChild(new UserMessageComponent("Third question"));
+	document.addChild(answer("THIRD"));
+	const lines = document.render(70);
+	const { responses } = findMessages(document, lines);
+	assert.deepEqual(responses.map(response => stripTerminalSequences(lines[response.start]).trim()), ["FIRST", "SECOND", "THIRD"]);
+	const scroll = new ScrollView(document, { primary: true, follow: "end" });
+	const base = new VStack([{ component: scroll, basis: 0, grow: 1 }, new Text("EDITOR", 0, 0)]);
+	const tui = new TuiAltScreen({ columns: 70, rows: 12, write() {} });
+	tui.requestRender = () => {};
+	tui.setLayoutRoot(base);
+	const attached = attachStickyPrompt(tui, base, scroll, () => ({ fg: (_color, text) => text, bg: (_color, text) => text }));
+	t.after(() => attached.dispose());
+	const frame = () => {
+		for (let i = 0; i < 3; i++) renderLayoutFrame(tui.layoutRoot, 70, 12, () => {});
+	};
+	frame();
+	scroll.scrollToStart();
+	frame();
+	attached.jumpResponse(1);
+	frame();
+	assert.equal(scroll.scrollTop, responses[0].start);
+	attached.jumpResponse(-1);
+	frame();
+	assert.equal(scroll.scrollTop, responses[0].start);
+	attached.jumpResponse(1);
+	frame();
+	assert.equal(scroll.scrollTop, responses[1].start);
+	attached.jumpResponse(1);
+	frame();
+	const bottom = scroll.scrollTop;
+	assert(bottom < responses[2].start);
+	attached.jumpResponse(1);
+	frame();
+	assert.equal(scroll.scrollTop, bottom);
+	attached.jumpResponse(-1);
+	frame();
+	assert.equal(scroll.scrollTop, responses[1].start);
+	scroll.scrollBy(5);
+	frame();
+	attached.jumpResponse(-1);
+	frame();
+	assert.equal(scroll.scrollTop, responses[1].start);
 });
 
 test("duration and completion labels use the requested units and local clock", () => {

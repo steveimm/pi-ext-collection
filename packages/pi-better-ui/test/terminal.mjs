@@ -129,6 +129,16 @@ async function run(mode, order) {
 		await wait(() => screen().split("\n")[0].includes("› SECOND second question"), "new sticky prompt");
 		assert(screen().includes("Pinned · Assistant"));
 		assert(screen().split("\n").some(line => /\bFIRST_ANSWER_1\b/.test(line.slice(67))));
+		keys("-l", "draft stays");
+		keys("C-M-Up");
+		await wait(() => screen().split("\n").slice(0, 3).some(line => /\bSECOND_ANSWER_1\b/.test(line.slice(0, 66))), "jump to latest response start");
+		keys("C-M-Up");
+		await wait(() => screen().split("\n").slice(0, 3).some(line => /\bFIRST_ANSWER_1\b/.test(line.slice(0, 66))), "jump to previous assistant response");
+		keys("C-M-Down");
+		await wait(() => screen().split("\n").slice(0, 3).some(line => /\bSECOND_ANSWER_1\b/.test(line.slice(0, 66))), "jump to next assistant response");
+		assert.equal((await state()).text, "draft stays");
+		assert(screen().split("\n").some(line => /\bFIRST_ANSWER_1\b/.test(line.slice(67))));
+		keys("End", "C-u", "C-End");
 		const beforeWheel = (await state()).scrollTop;
 		keys("-l", "\x1b[<64;5;5M".repeat(6));
 		await wait(async () => (await state()).scrollTop < beforeWheel, "mouse wheel scroll");

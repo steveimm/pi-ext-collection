@@ -1,10 +1,17 @@
-import { UserMessageComponent, type ExtensionAPI, type Theme } from "@earendil-works/pi-coding-agent";
-import { isViewportTUI, stripTerminalSequences, truncateToWidth, visibleWidth, VStack, type Component, type ScrollView, type TUI } from "@earendil-works/pi-tui";
+import { AssistantMessageComponent, UserMessageComponent, type ExtensionAPI, type Theme } from "@earendil-works/pi-coding-agent";
+import { isViewportTUI, Markdown, stripTerminalSequences, truncateToWidth, visibleWidth, VStack, type Component, type ScrollView, type TUI } from "@earendil-works/pi-tui";
 
 export type PromptRange = { start: number; end: number; text: string };
+type ResponsePosition = { start: number; component: Component };
 
-export function findPrompts(document: Component, lines: readonly string[]): PromptRange[] {
+function renderedChildren(component: Component): { component: Component; height: number }[] {
+	if (!("mouseLayout" in component) || !component.mouseLayout) return [];
+	return (component.mouseLayout as { children: { component: Component; height: number }[] }).children;
+}
+
+export function findMessages(document: Component, lines: readonly string[]): { prompts: PromptRange[]; responses: ResponsePosition[] } {
 	const prompts: PromptRange[] = [];
+	const responses: ResponsePosition[] = [];
 	function visit(component: Component, start: number, height: number) {
 		if (component instanceof UserMessageComponent) {
 			let text = "";
@@ -14,13 +21,25 @@ export function findPrompts(document: Component, lines: readonly string[]): Prom
 			prompts.push({ start, end: start + height, text: text.replace(/\s+/gu, " ") });
 			return;
 		}
-		if (!("mouseLayout" in component) || !component.mouseLayout) return;
-		const layout = component.mouseLayout as { children: { component: Component; height: number }[] };
+		if (component instanceof AssistantMessageComponent) {
+			for (const child of renderedChildren(component)) {
+				let row = start;
+				for (const block of renderedChildren(child.component)) {
+					if (block.height > 0 && block.component instanceof Markdown) {
+						responses.push({ start: row, component });
+						return;
+					}
+					row += block.height;
+				}
+				start += child.height;
+			}
+			return;
+		}
 		let row = start;
-		for (const child of layout.children) { visit(child.component, row, child.height); row += child.height; }
+		for (const child of renderedChildren(component)) { visit(child.component, row, child.height); row += child.height; }
 	}
 	visit(document, 0, lines.length);
-	return prompts;
+	return { prompts, responses };
 }
 
 export function promptAbove(prompts: readonly PromptRange[], scrollTop: number): string | undefined {
@@ -58,6 +77,8 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 	const originalLayout = scroll.updateLayout;
 	let prefetched: { width: number; lines: string[] } | undefined;
 	let prompts: PromptRange[] = [];
+	let responses: ResponsePosition[] = [];
+	let lastJump: (ResponsePosition & { scrollTop: number }) | undefined;
 	let width = 0;
 	let shown: string | undefined;
 	let disposed = false;
@@ -76,7 +97,9 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 			const contentWidth = scroll.getContentWidth(columns);
 			const lines = originalRender.call(document, contentWidth);
 			prefetched = { width: contentWidth, lines };
-			prompts = findPrompts(document, lines);
+			({ prompts, responses } = findMessages(document, lines));
+			const previous = lastJump;
+			if (previous && !responses.some(response => response.component === previous.component && response.start === previous.start)) lastJump = undefined;
 			shown = selected(lines.length, scroll.viewportHeight + (shown === undefined ? 0 : 1));
 			if (shown === undefined) return [];
 			const text = truncateToWidth(` › ${shown}`, columns, "…");
@@ -92,6 +115,7 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 	};
 	const updateLayout: ScrollView["updateLayout"] = (contentHeight, viewportHeight, requestRender) => {
 		originalLayout.call(scroll, contentHeight, viewportHeight, requestRender);
+		if (lastJump && lastJump.scrollTop !== scroll.scrollTop) lastJump = undefined;
 		if (!disposed && selected(contentHeight, viewportHeight + (shown === undefined ? 0 : 1)) !== shown) requestRender();
 	};
 	const root = new VStack([
@@ -103,11 +127,23 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 	if (isViewportTUI(tui)) tui.setLayoutRoot(root);
 	return {
 		root,
+		jumpResponse(direction: -1 | 1) {
+			if (disposed) return;
+			const anchor = lastJump?.scrollTop === scroll.scrollTop ? lastJump.start : scroll.scrollTop;
+			const target = direction < 0 ? [...responses].reverse().find(response => response.start < anchor)
+				: responses.find(response => response.start > anchor);
+			if (!target) return;
+			scroll.scrollTo(target.start, { disableFollow: true });
+			lastJump = { ...target, scrollTop: scroll.scrollTop };
+			tui.requestRender();
+		},
 		dispose() {
 			if (disposed) return;
 			disposed = true;
 			prefetched = undefined;
 			prompts = [];
+			responses = [];
+			lastJump = undefined;
 			if (document.render === renderDocument) document.render = originalRender;
 			if (scroll.updateLayout === updateLayout) scroll.updateLayout = originalLayout;
 			if (isViewportTUI(tui) && layoutRoot(tui) === root) tui.setLayoutRoot(originalRoot);
@@ -117,12 +153,27 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 
 export function registerStickyPrompt(pi: ExtensionAPI, wrapChat?: (tui: TUI, chat: Component, theme: () => Theme) => Component): void {
 	let cleanup: (() => void) | undefined;
+	let navigate: ((direction: -1 | 1) => void) | undefined;
+	pi.registerShortcut("ctrl+alt+up", {
+		description: "Jump to the previous assistant response",
+		handler: async () => { navigate?.(-1); },
+	});
+	pi.registerShortcut("ctrl+alt+down", {
+		description: "Jump to the next assistant response",
+		handler: async () => { navigate?.(1); },
+	});
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
 		ctx.ui.setWidget("pi-better-ui/viewport", (tui) => {
-			let attached: { root: Component; dispose(): void } | undefined;
+			let attached: { root: Component; jumpResponse(direction: -1 | 1): void; dispose(): void } | undefined;
 			const dispose = () => { attached?.dispose(); attached = undefined; };
 			cleanup = dispose;
+			navigate = direction => {
+				if (!isViewportTUI(tui)) { ctx.ui.notify("Response navigation requires fullscreen mode.", "info"); return; }
+				const focused = "getFocusedComponent" in tui && typeof tui.getFocusedComponent === "function" ? tui.getFocusedComponent() : undefined;
+				if (tui.hasOverlay() || focused?.capturesViewportInput) return;
+				attached?.jumpResponse(direction);
+			};
 			return {
 				render() {
 					const root = layoutRoot(tui);
@@ -136,6 +187,7 @@ export function registerStickyPrompt(pi: ExtensionAPI, wrapChat?: (tui: TUI, cha
 								if (isViewportTUI(tui)) tui.setLayoutRoot(combined);
 								attached = {
 									root: combined,
+									jumpResponse: direction => sticky.jumpResponse(direction),
 									dispose() {
 										if (isViewportTUI(tui) && layoutRoot(tui) === combined) tui.setLayoutRoot(sticky.root);
 										sticky.dispose();
@@ -154,6 +206,7 @@ export function registerStickyPrompt(pi: ExtensionAPI, wrapChat?: (tui: TUI, cha
 	pi.on("session_shutdown", (_event, ctx) => {
 		cleanup?.();
 		cleanup = undefined;
+		navigate = undefined;
 		if (ctx.mode === "tui") ctx.ui.setWidget("pi-better-ui/viewport", undefined);
 	});
 }

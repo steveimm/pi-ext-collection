@@ -51,6 +51,13 @@ The pinned row is separate from transcript content, so it does not add messages 
 The extension respects Pi's selected TUI mode and does not switch to fullscreen automatically.
 Sticky prompts are unavailable in regular mode, where the terminal controls scrollback.
 
+## Response navigation
+
+In fullscreen mode, **Ctrl+Alt+Up** jumps to the previous assistant response and **Ctrl+Alt+Down** jumps to the next.
+On macOS, use **Ctrl+Option+Up/Down**.
+The shortcuts scroll the main chat to assistant text, skipping user messages, tool output, and thinking-only entries.
+Your input draft and pinned message are preserved.
+
 ## Response timing
 
 The native loading animation shows elapsed time beside its label:
