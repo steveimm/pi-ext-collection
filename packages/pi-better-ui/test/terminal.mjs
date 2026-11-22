@@ -73,9 +73,51 @@ async function run(mode, order) {
 		assert.equal((await state()).mode, mode);
 		if (mode === "regular") {
 			assert(!screen().split("\n")[0].includes("› FIRST"));
+			await send("/peek");
+			await wait(() => screen().includes("enter view"), "regular peek list");
+			keys("Enter", "p");
+			await wait(() => screen().includes("Pinning requires fullscreen mode."), "regular pin constraint");
+			keys("Escape");
+			await wait(() => screen().includes("enter view"), "peek list after back");
+			keys("Escape");
+			await wait(() => !screen().includes("esc close"), "regular peek closed");
 			await send("/test-mode fullscreen");
 		}
 		await wait(() => screen().split("\n")[0].includes("› FIRST first question"), "first sticky prompt");
+		await send("/peek");
+		await wait(() => screen().includes("Assistant: FIRST_ANSWER_1"), "peek messages");
+		keys("Down", "Enter");
+		await wait(() => screen().includes("Peek · You"), "user preview");
+		keys("Escape");
+		await wait(() => screen().includes("enter view"), "back to peek list");
+		keys("Up", "Enter");
+		await wait(() => screen().includes("Peek · Assistant"), "assistant preview");
+		keys("NPage");
+		await wait(() => !screen().includes("FIRST_ANSWER_1\n"), "preview scrolling");
+		keys("p");
+		await wait(() => screen().includes("Pinned · Assistant"), "pinned message");
+		assert.equal(screen().split("\n")[0].indexOf("│"), 66);
+		assert.equal(entries().filter(entry => entry.type === "custom" && entry.customType === "pi-better-ui/pin").length, 1);
+		const beforePinWheel = (await state()).scrollTop;
+		keys("-l", "\x1b[<65;90;12M".repeat(5));
+		await wait(() => !screen().split("\n").some(line => /\bFIRST_ANSWER_1\b/.test(line.slice(67))), "pinned pane scrolling");
+		assert.equal((await state()).scrollTop, beforePinWheel);
+		keys("-l", "\x1b[<64;90;12M".repeat(30));
+		await wait(() => screen().split("\n").some(line => /\bFIRST_ANSWER_1\b/.test(line.slice(67))), "pinned pane top");
+		assert.equal((await state()).scrollTop, beforePinWheel);
+		tmux("resize-window", "-t", "verify", "-x", "80", "-y", "32");
+		await wait(() => screen().split("\n")[0].indexOf("│") === 53, "pinned pane resize ratio");
+		tmux("resize-window", "-t", "verify", "-x", "100", "-y", "32");
+		await wait(() => screen().split("\n")[0].indexOf("│") === 66, "restored pane width");
+		await send("/test-reload");
+		await wait(() => screen().includes("Pinned · Assistant"), "pin restored after reload");
+		if (mode === "fullscreen") {
+			await send("/quit");
+			await wait(() => tmux("display-message", "-p", "-t", "verify", "#{pane_dead}").trim() === "1", "pinned session shutdown");
+			const pinnedSession = join(root, "sessions", readdirSync(join(root, "sessions")).find(name => name.endsWith(".jsonl")));
+			tmux("respawn-pane", "-k", "-t", "verify", "-c", root, `exec ${command} --session ${quote(pinnedSession)}`);
+			await wait(() => screen().includes("Pinned · Assistant"), "pin restored after process restart");
+		}
 		keys("C-Home");
 		await wait(() => (screen().split("\n")[0] ?? "").includes("›") === false, "header hidden at transcript start");
 		keys("C-End");
@@ -85,6 +127,8 @@ async function run(mode, order) {
 		await wait(() => existsSync(join(root, "started-SECOND")), "second response");
 		await complete("SECOND", 2);
 		await wait(() => screen().split("\n")[0].includes("› SECOND second question"), "new sticky prompt");
+		assert(screen().includes("Pinned · Assistant"));
+		assert(screen().split("\n").some(line => /\bFIRST_ANSWER_1\b/.test(line.slice(67))));
 		const beforeWheel = (await state()).scrollTop;
 		keys("-l", "\x1b[<64;5;5M".repeat(6));
 		await wait(async () => (await state()).scrollTop < beforeWheel, "mouse wheel scroll");
@@ -96,6 +140,10 @@ async function run(mode, order) {
 		await wait(() => screen().split("\n")[0].includes("› SECOND"), "sticky prompt after reload");
 		assert.equal(completions().length, 2);
 		assert(!screen().includes("[pi-better-ui/worked]"));
+		await send("/peek");
+		await wait(() => screen().includes("x unpin"), "unpin action");
+		keys("x", "Escape");
+		await wait(() => !screen().includes("Pinned · Assistant") && !screen().includes("esc close"), "unpin restores full width");
 		tmux("resize-window", "-t", "verify", "-x", "40", "-y", "18");
 		await wait(() => screen().split("\n")[0].includes("…"), "truncated sticky prompt after resize");
 		assert(visibleWidth(screen().split("\n")[0]) <= 40);
@@ -139,13 +187,14 @@ async function run(mode, order) {
 		const requests = readFileSync(join(root, "requests.jsonl"), "utf8");
 		assert(requests.split("\n").filter(line => line.includes("You are a context summarization assistant.")).length >= 2);
 		assert(!requests.includes("Worked for"));
+		assert(!requests.includes("pi-better-ui/pin"));
 		keys("C-u");
 		await send("/quit");
 		await wait(() => tmux("display-message", "-p", "-t", "verify", "#{pane_dead}").trim() === "1", "final shutdown");
 		console.log(`${mode}, ${order}: UI, resume, normal requests, compaction, and branch summaries passed.`);
 	} catch (error) {
 		if (existsSync(join(root, "requests.jsonl"))) console.error(readFileSync(join(root, "requests.jsonl"), "utf8").trim().split("\n").at(-1)?.slice(0, 2000));
-		if (started) console.error(await state());
+		if (existsSync(join(root, "ui-state.json"))) console.error(readFileSync(join(root, "ui-state.json"), "utf8"));
 		if (started) console.error(tmux("capture-pane", "-t", "verify", "-p", "-S", "-65"));
 		throw error;
 	} finally {

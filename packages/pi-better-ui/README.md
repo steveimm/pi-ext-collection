@@ -1,6 +1,6 @@
 # pi-better-ui
 
-Sticky user prompts and response timing for Pi 1.5.1 or later.
+Message preview and pinning, sticky user prompts, and response timing for Pi 1.5.1 or later.
 
 ## Usage
 
@@ -15,6 +15,30 @@ After publication, install it with:
 ```bash
 pi install npm:@steveimm/pi-better-ui
 ```
+
+## Peek and pin messages
+
+`/peek` lists user and assistant messages from the current conversation branch, newest first.
+It includes earlier messages that have been compacted out of the model's context.
+
+| Key | Action |
+| --- | --- |
+| **Up / Down** | Select a message in the list, or scroll its preview. |
+| **Enter** | Open the selected message. |
+| **PageUp / PageDown** | Move through the list or preview by a page. |
+| **p** | Pin the previewed message and return to the chat. |
+| **x** | Unpin the current message. |
+| **esc** | Return from the preview to the list, or close the list. |
+
+Pinning requires fullscreen mode.
+The chat uses two-thirds of the window and the pinned message uses one-third on the right, separated by a vertical line.
+You can keep chatting while the message stays visible and use the mouse wheel over the pinned pane to scroll it.
+Pinning another message replaces the current pin.
+Open `/peek` and press **x** to restore the full-width chat.
+
+The pin is saved as UI-only session metadata and survives reloads and resumes.
+It does not add message content to model requests or summaries.
+The preview also works in regular mode, and the extension does not change the selected mode automatically.
 
 ## Sticky prompts
 
@@ -58,5 +82,5 @@ npm run test:terminal --workspace=packages/pi-better-ui
 ```
 
 Terminal tests require tmux and use a local fixture provider.
-They check scrolling, narrow windows, mode changes, reloads, tool execution, interruption, and compatibility with `pi-background` and `pi-queue-message`.
+They check previews, pinned panes, scrolling, narrow windows, mode changes, reloads, tool execution, interruption, and compatibility with `pi-background` and `pi-queue-message`.
 The fullscreen adapter uses Pi's rendered component layout and is verified against Pi 1.5.1.

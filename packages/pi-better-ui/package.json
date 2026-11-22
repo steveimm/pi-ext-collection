@@ -1,7 +1,7 @@
 {
   "name": "@steveimm/pi-better-ui",
   "version": "0.1.0",
-  "description": "Sticky user prompts and response timing for Pi",
+  "description": "Message preview and pinning, sticky prompts, and response timing for Pi",
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.5.1",
     "@earendil-works/pi-tui": "1.5.1"
