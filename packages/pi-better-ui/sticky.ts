@@ -115,12 +115,12 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 	};
 }
 
-export function registerStickyPrompt(pi: ExtensionAPI): void {
+export function registerStickyPrompt(pi: ExtensionAPI, wrapChat?: (tui: TUI, chat: Component, theme: () => Theme) => Component): void {
 	let cleanup: (() => void) | undefined;
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
 		ctx.ui.setWidget("pi-better-ui/viewport", (tui) => {
-			let attached: ReturnType<typeof attachStickyPrompt> | undefined;
+			let attached: { root: Component; dispose(): void } | undefined;
 			const dispose = () => { attached?.dispose(); attached = undefined; };
 			cleanup = dispose;
 			return {
@@ -130,7 +130,18 @@ export function registerStickyPrompt(pi: ExtensionAPI): void {
 						dispose();
 						if (root) {
 							const scroll = findTranscript(root);
-							if (scroll) attached = attachStickyPrompt(tui, root, scroll, () => ctx.ui.theme);
+							if (scroll) {
+								const sticky = attachStickyPrompt(tui, root, scroll, () => ctx.ui.theme);
+								const combined = wrapChat?.(tui, sticky.root, () => ctx.ui.theme) ?? sticky.root;
+								if (isViewportTUI(tui)) tui.setLayoutRoot(combined);
+								attached = {
+									root: combined,
+									dispose() {
+										if (isViewportTUI(tui) && layoutRoot(tui) === combined) tui.setLayoutRoot(sticky.root);
+										sticky.dispose();
+									},
+								};
+							}
 						}
 					}
 					return [];
