@@ -1,6 +1,6 @@
 {
   "name": "@steveimm/pi-chat-template-kwargs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pi extension: override chat_template_kwargs on the fly via /ctk",
   "scripts": {
     "check": "tsc --noEmit",
