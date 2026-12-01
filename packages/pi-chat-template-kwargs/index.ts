@@ -1,31 +1,47 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { getAgentDir, type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-
-const OVERRIDES_FILE_PATH = join(getAgentDir(), "chat-template-kwargs.json");
-const SELECTED_MARKER = "(selected)"
-const CLEAR_OPTION = "off";
-const NEW_OPTION = "create a new one";
-const DELETE_OPTION = "delete an existing one";
-
-
-function loadOverrides(): Record<string, unknown>[] {
-	try {
-		return JSON.parse(readFileSync(OVERRIDES_FILE_PATH, "utf8"));
-	} catch (err) {
-		if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-		throw err;
-	}
-}
+import { type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { canonicalize, isKwargs, loadOverrides, saveOverrides, OVERRIDES_FILE_PATH } from "./kwargs.js";
+import { CLEAR_OPTION, showOverrideSelector } from "./selector.js";
 
 export default function (pi: ExtensionAPI) {
-	let selectedKwargs: Record<string, unknown> | undefined;
 	let overrides: Record<string, unknown>[] = [];
+	let enabledKeys = new Set<string>();
 	let loadError: string | undefined;
 
-	pi.on("session_start", (event, ctx) => {
-		if (event.reason !== "startup" && event.reason !== "reload") return;
+	function matchOverride(input: string): Record<string, unknown> | undefined {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(input);
+		} catch {
+			return undefined;
+		}
+		if (!isKwargs(parsed)) return undefined;
+		const key = canonicalize(parsed);
+		return overrides.find(override => canonicalize(override) === key);
+	}
 
+	function activeKwargs(): Record<string, unknown> | undefined {
+		const merged: Record<string, unknown> = {};
+		for (const override of overrides) {
+			if (!enabledKeys.has(canonicalize(override))) continue;
+			Object.assign(merged, override);
+		}
+		return Object.keys(merged).length === 0 ? undefined : merged;
+	}
+
+	function syncStatus(ctx: ExtensionContext): void {
+		const active = activeKwargs();
+		if (!active) {
+			ctx.ui.setStatus("ctk", undefined);
+			return;
+		}
+		const json = JSON.stringify(active);
+		const label = json.length > 30 ? `${json.slice(0, 30)}...` : json;
+		ctx.ui.setStatus("ctk", ctx.ui.theme.fg("accent", `ctk: ${label}`));
+	}
+
+	// The factory re-runs for every runtime, so the enabled items reset per session and the saved
+	// list must be reloaded here instead of only at startup.
+	pi.on("session_start", (_event, ctx) => {
 		try {
 			overrides = loadOverrides();
 			loadError = undefined;
@@ -36,78 +52,49 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("before_provider_request", (event, ctx) => {
-		if (!selectedKwargs) return;
+		const active = activeKwargs();
+		if (!active) return;
 		if (ctx.model?.api !== "openai-completions") return;
 
 		const payload = event.payload as Record<string, unknown>;
 		const oldKwargs = payload.chat_template_kwargs as Record<string, unknown> | undefined;
-		const next = { ...payload, chat_template_kwargs: { ...oldKwargs, ...selectedKwargs } };
-
-		return next;
+		return { ...payload, chat_template_kwargs: { ...oldKwargs, ...active } };
 	});
 
-	async function createOverride(ctx: ExtensionCommandContext): Promise<void> {
-		let draft = "";
-		let kwargs: Record<string, unknown>;
-
-		while (true) {
-			const raw = await ctx.ui.editor("Type the override value for \"chat_template_kwargs\" in valid JSON, e.g., {\"reasoning_strength\": \"low\"} ", draft);
-			if (raw === undefined) return;
-			draft = raw;
-			try {
-				const parsed = JSON.parse(raw); // check json valid
-				if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-					throw new Error("top level must be a JSON object");
-				}
-				kwargs = parsed;
-				break;
-			} catch (err) {
-				ctx.ui.notify(`Invalid JSON: ${err instanceof Error ? err.message : err}`, "error");
-			}
+	function createDraft(ctx: ExtensionCommandContext, draft: string): string | undefined {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(draft);
+		} catch (err) {
+			return `Invalid JSON: ${err instanceof Error ? err.message : err}`;
 		}
-
-		const kwargsJson = JSON.stringify(kwargs);
-		if (overrides.some((o) => JSON.stringify(o) === kwargsJson)) {
-			ctx.ui.notify("This override already exists", "warning");
-			return;
-		}
-		if (!(await ctx.ui.confirm("Save this override?", kwargsJson))) return;
-
-		writeFileSync(OVERRIDES_FILE_PATH, `${JSON.stringify([...overrides, kwargs], null, "\t")}\n`, "utf8");
+		if (!isKwargs(parsed)) return "top level must be a JSON object";
+		if (overrides.some(override => canonicalize(override) === canonicalize(parsed))) return "This override already exists";
+		saveOverrides([...overrides, parsed]);
 		overrides = loadOverrides();
-		ctx.ui.notify(`Saved chat_template_kwargs override ${kwargsJson} to ${OVERRIDES_FILE_PATH}`, "info");
+		ctx.ui.notify(`Saved chat_template_kwargs override ${JSON.stringify(parsed)} to ${OVERRIDES_FILE_PATH}`, "info");
+		return undefined;
 	}
 
-	async function deleteOverride(ctx: ExtensionCommandContext): Promise<void> {
-		if (overrides.length === 0) {
-			ctx.ui.notify("No overrides to delete", "warning");
-			return;
-		}
-
-		const choice = await ctx.ui.select("Delete which override?", overrides.map((o) => JSON.stringify(o)));
-		if (!choice) return;
-		if (!(await ctx.ui.confirm("Delete this override?", choice))) return;
-
-		const rest = overrides.filter((o) => JSON.stringify(o) !== choice);
-		writeFileSync(OVERRIDES_FILE_PATH, `${JSON.stringify(rest, null, "\t")}\n`, "utf8");
+	function removeOverride(ctx: ExtensionCommandContext, value: string): void {
+		const target = matchOverride(value);
+		if (!target) return;
+		const json = JSON.stringify(target);
+		const key = canonicalize(target);
+		saveOverrides(overrides.filter(override => canonicalize(override) !== key));
 		overrides = loadOverrides();
-
-		if (selectedKwargs && JSON.stringify(selectedKwargs) === choice) {
-			selectedKwargs = undefined;
-			ctx.ui.setStatus("ctk", undefined);
-		}
-		ctx.ui.notify(`Deleted chat_template_kwargs override ${choice} from ${OVERRIDES_FILE_PATH}`, "info");
+		enabledKeys.delete(key);
+		syncStatus(ctx);
+		ctx.ui.notify(`Deleted chat_template_kwargs override ${json} from ${OVERRIDES_FILE_PATH}`, "info");
 	}
 
 	pi.registerCommand("ctk", {
 		description: "Override chat_template_kwargs as you define",
 
 		getArgumentCompletions: (prefix) => {
-			const items = [...overrides.map((o) => JSON.stringify(o)), CLEAR_OPTION]
-				.filter((value) => value.startsWith(prefix))
-				.map((value) =>
-					value === CLEAR_OPTION ? { value, label: value, description: "turn off override" } : { value, label: value },
-				);
+			const items = [...overrides.map(override => JSON.stringify(override)), CLEAR_OPTION]
+				.filter(value => value.startsWith(prefix))
+				.map(value => value === CLEAR_OPTION ? { value, label: value, description: "turn off override" } : { value, label: value });
 			return items.length > 0 ? items : null;
 		},
 
@@ -117,49 +104,51 @@ export default function (pi: ExtensionAPI) {
 				return;
 			}
 
-			let choice: string | undefined = args.trim() || undefined;
-			while (true) {
-				if (!choice) {
-					const selectedJson = selectedKwargs && JSON.stringify(selectedKwargs);
-					const options = [...overrides.map((o) => JSON.stringify(o)), CLEAR_OPTION, NEW_OPTION, DELETE_OPTION].map(
-						(value) => (value === selectedJson ? `${value} ${SELECTED_MARKER}` : value),
-					);
-					choice = (await ctx.ui.select("Select chat_template_kwargs overrides", options))?.replace(` ${SELECTED_MARKER}`, "");
-					if (!choice) return;
+			const arg = args.trim() || undefined;
+			if (arg === undefined) {
+				if (ctx.mode !== "tui") {
+					const active = activeKwargs();
+					ctx.ui.notify(active
+						? `Active chat_template_kwargs: ${JSON.stringify(active)}. Toggling requires TUI mode. Use /ctk <override> or /ctk off.`
+						: `No active chat_template_kwargs override. Toggling requires TUI mode. Use /ctk <override> to set one.`,
+						"info");
+					return;
 				}
-
-				switch (choice) {
-					case NEW_OPTION:
-						await createOverride(ctx);
-						choice = undefined;
-						break;
-
-					case DELETE_OPTION:
-						await deleteOverride(ctx);
-						choice = undefined;
-						break;
-
-					case CLEAR_OPTION:
-						selectedKwargs = undefined
-						ctx.ui.setStatus("ctk", undefined);
-						ctx.ui.notify("chat_template_kwargs override is turned off", "info");
-						return;
-
-					default: {
-						const match = overrides.find((o) => JSON.stringify(o) === choice);
-						if (!match) {
-							ctx.ui.notify(`Unknown override: ${choice}`, "error");
-							return;
-						}
-						selectedKwargs = match;
-						const kwargsJson = JSON.stringify(selectedKwargs);
-						const kwargsLabel = kwargsJson.length > 30 ? `${kwargsJson.slice(0, 30)}...` : kwargsJson;
-						ctx.ui.setStatus("ctk", ctx.ui.theme.fg("dim", `ctk: ${kwargsLabel}`));
-						ctx.ui.notify(`chat_template_kwargs override is set to ${kwargsJson}`, "info");
-						return;
-					}
-				}
+				await showOverrideSelector(ctx, {
+					getItems: () => overrides.map(override => {
+						const value = JSON.stringify(override);
+						return { value, label: value, on: enabledKeys.has(canonicalize(override)) };
+					}),
+					getPreview: () => JSON.stringify(activeKwargs() ?? {}),
+					toggle: value => {
+						const match = matchOverride(value);
+						if (!match) return;
+						const key = canonicalize(match);
+						if (enabledKeys.has(key)) enabledKeys.delete(key);
+						else enabledKeys.add(key);
+					},
+					validateDraft: draft => createDraft(ctx, draft),
+					remove: value => removeOverride(ctx, value),
+				});
+				syncStatus(ctx);
+				return;
 			}
+
+			if (arg === CLEAR_OPTION) {
+				enabledKeys.clear();
+				syncStatus(ctx);
+				ctx.ui.notify("chat_template_kwargs override is turned off", "info");
+				return;
+			}
+
+			const match = matchOverride(arg);
+			if (!match) {
+				ctx.ui.notify(`Unknown override: ${arg}`, "error");
+				return;
+			}
+			enabledKeys = new Set([canonicalize(match)]);
+			syncStatus(ctx);
+			ctx.ui.notify(`chat_template_kwargs override is set to ${JSON.stringify(match)}`, "info");
 		},
 	});
 }

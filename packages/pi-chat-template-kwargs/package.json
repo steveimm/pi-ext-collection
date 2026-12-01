@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "description": "Pi extension: override chat_template_kwargs on the fly via /ctk",
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
   },
   "repository": {
     "type": "git",
@@ -25,16 +26,20 @@
     ]
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^0.84.1"
+    "@earendil-works/pi-coding-agent": "1.5.1",
+    "@earendil-works/pi-tui": "1.5.1"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*"
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
   },
   "publishConfig": {
     "access": "public"
   },
   "files": [
     "index.ts",
+    "selector.ts",
+    "kwargs.ts",
     "README.md",
     "LICENSE"
   ]
