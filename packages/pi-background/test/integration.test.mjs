@@ -190,6 +190,19 @@ text("IDS:" + JSON.stringify([first.id, second.id]));
 	assert.deepEqual(await call("bg_watch", { action: "list" }), []);
 });
 
+test("codemode waits for a job with one read instead of a polling loop", { timeout: 20000 }, async t => {
+	const { execute, events } = await start(t);
+	const response = await execute("codemode", { code: `
+const job = await tools.bg_process({action: "start", command: "sleep 1; printf waited"});
+const read = await tools.bg_process({action: "read", id: job.id, wait_seconds: 30});
+text("READ:" + JSON.stringify({status: read.status, output: read.output}));
+` });
+	const text = response.content.map(item => item.text ?? "").join("\n");
+	assert.deepEqual(JSON.parse(text.match(/READ:(\{[^\n]+\})/)[1]), { status: "completed", output: "waited" });
+	const reads = events.filter(event => event.type === "tool_execution_start" && event.toolName === "bg_process" && event.args?.action === "read");
+	assert(reads.length <= 1, `expected one read, saw ${reads.length}`);
+});
+
 test("a completed background start survives a later codemode error", { timeout: 20000 }, async t => {
 	const { execute, updates } = await start(t);
 	const response = await execute("codemode", { code: `

@@ -78,7 +78,7 @@ Other extensions that replace `bash` may override it, depending on their load or
 | --- | --- | --- |
 | `start` | `command` | Start a command and return its ID immediately. |
 | `list` | None | Show running and finished background processes. |
-| `read` | `id` | Return status and recent output. |
+| `read` | `id` | Return status and recent output. With `wait_seconds` (1 to 300), first wait until the process finishes or that many seconds pass. |
 | `stop` | `id` | Stop the process and its children, cancelling any pending completion notification. |
 
 For `start`, optional fields are `cwd`, `label`, `instruction`, and `timeout_seconds`.
@@ -140,6 +140,16 @@ results.forEach(text);
 ```
 
 Once the start call returns, the process continues independently of the script, including if the script later fails.
+
+Scripts have no timers, so a loop of plain `read` calls spins as fast as it can and keeps Pi's main thread busy.
+A script that needs the result reads once with `wait_seconds` instead:
+
+```js
+const job = await tools.bg_process({ action: "start", command: "npm test" });
+const done = await tools.bg_process({ action: "read", id: job.id, wait_seconds: 300 });
+text(done.status === "running" ? "Still running" : done.output);
+```
+
 Commands that share files or ports still need to be ordered by the agent.
 A Bash call moved to the background by the user returns `background: true`, `backgrounded_by: "user"`, `id`, and `exit_code: null`.
 Scripts should check `background` before treating the result as a completed command.

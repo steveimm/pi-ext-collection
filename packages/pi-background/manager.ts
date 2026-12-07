@@ -353,6 +353,28 @@ export class BackgroundManager {
 		};
 	}
 
+	/** Waits until the process finishes, `seconds` pass, or `signal` aborts, then reads it. */
+	async waitProcess(id: string, seconds: number, signal?: AbortSignal) {
+		const job = this.processes.get(id);
+		if (!job) throw new Error(`Unknown background process: ${id}`);
+		if (job.status === "running" && !signal?.aborted) {
+			let timer: NodeJS.Timeout | undefined;
+			let onAbort: (() => void) | undefined;
+			await Promise.race([
+				job.done,
+				new Promise<void>(resolve => { timer = setTimeout(resolve, seconds * 1000); }),
+				new Promise<void>(resolve => {
+					onAbort = () => resolve();
+					signal?.addEventListener("abort", onAbort, { once: true });
+				}),
+			]).finally(() => {
+				clearTimeout(timer);
+				if (onAbort) signal?.removeEventListener("abort", onAbort);
+			});
+		}
+		return this.readProcess(id);
+	}
+
 	async stopProcess(id: string) {
 		const job = this.processes.get(id);
 		if (!job) throw new Error(`Unknown background process: ${id}`);

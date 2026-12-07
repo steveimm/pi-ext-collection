@@ -193,17 +193,19 @@ export default function (pi: ExtensionAPI) {
 Actions:
 - start: requires command and returns a process ID. Optional fields are cwd, label, instruction, and timeout_seconds.
 - list: show running and finished background processes.
-- read: requires id and returns the process status and recent output.
+- read: requires id and returns the process status and recent output. With wait_seconds, it first waits until the process finishes or that many seconds pass.
 - stop: requires id and stops the process and its children, cancelling any pending completion notification.
 
 Completion or failure sends the result and saved instruction in a follow-up turn. You can finish your reply while the process runs. Do not repeatedly poll just to wait for completion.
 
 Set instruction to describe what to do with the result. Process completion already sends a notification, so it does not need a separate watcher.
 
-In codemode, await the start call to obtain its ID. Once it returns, the process continues independently of the script. Do not add & to the command.`,
+In codemode, await the start call to obtain its ID. Once it returns, the process continues independently of the script. Do not add & to the command. Scripts have no timers, so a loop of plain reads spins as fast as it can; a script that needs the result reads with wait_seconds instead.`,
 		parameters: Type.Object({
 			action: Type.Union([Type.Literal("start"), Type.Literal("list"), Type.Literal("read"), Type.Literal("stop")]),
 			id: Type.Optional(Type.String({ description: "Process ID returned by start." })),
+			wait_seconds: Type.Optional(Type.Number({ minimum: 1, maximum: 300,
+				description: "For read: wait until the process finishes or this many seconds pass, then return." })),
 			...commandFields,
 		}),
 		outputSchema: Type.Union([processOutput, Type.Array(processOutput)]),
@@ -216,7 +218,11 @@ In codemode, await the start call to obtain its ID. Once it returns, the process
 				return result({ ...job, message: "Running in the background. You can finish this turn. Completion will notify you automatically." });
 			}
 			if (!params.id) throw new Error("Provide a process ID.");
-			return result(params.action === "read" ? tasks.readProcess(params.id) : await tasks.stopProcess(params.id));
+			if (params.action === "stop") return result(await tasks.stopProcess(params.id));
+			if (params.wait_seconds === undefined) return result(tasks.readProcess(params.id));
+			const read = await tasks.waitProcess(params.id, params.wait_seconds, signal);
+			if (signal?.aborted) throw new Error("The tool call was cancelled.");
+			return result(read);
 		},
 	});
 
