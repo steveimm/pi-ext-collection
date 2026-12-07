@@ -33,6 +33,37 @@ test("large output is bounded while the last output remains readable", async t =
 	assert(events[0].output.length <= 2000);
 });
 
+test("waitProcess returns as soon as the process finishes", async t => {
+	const { cwd, manager, operations } = setup(t);
+	const job = manager.start({ command: "sleep 0.3; printf done", cwd }, operations);
+	const started = Date.now();
+	const result = await manager.waitProcess(job.id, 30);
+	assert(Date.now() - started < 5000);
+	assert.equal(result.status, "completed");
+	assert.equal(result.output, "done");
+});
+
+test("waitProcess returns a running process after the wait", async t => {
+	const { cwd, manager, operations } = setup(t);
+	const job = manager.start({ command: "sleep 5", cwd }, operations);
+	const started = Date.now();
+	const result = await manager.waitProcess(job.id, 1);
+	const elapsed = Date.now() - started;
+	assert(elapsed >= 900 && elapsed < 3000, `waited ${elapsed} ms`);
+	assert.equal(result.status, "running");
+});
+
+test("waitProcess stops waiting when its signal aborts", async t => {
+	const { cwd, manager, operations } = setup(t);
+	const job = manager.start({ command: "sleep 5", cwd }, operations);
+	const controller = new AbortController();
+	setTimeout(() => controller.abort(), 200);
+	const started = Date.now();
+	const result = await manager.waitProcess(job.id, 30, controller.signal);
+	assert(Date.now() - started < 3000);
+	assert.equal(result.status, "running");
+});
+
 test("stop cancels child processes and supports concurrent stop calls", async t => {
 	const { cwd, manager, operations, events } = setup(t);
 	const job = manager.start({ command: "(sleep 1; echo leaked > leaked) & wait", cwd }, operations);
