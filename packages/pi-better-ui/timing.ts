@@ -1,8 +1,9 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { estimateTokens, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 
 export const timingEntryType = "pi-better-ui/worked";
 type TimingEntry = { text: string; durationMs: number; completedAt: string };
+type Response = { message: Parameters<typeof estimateTokens>[0]; reported: number };
 
 export function formatDuration(milliseconds: number): string {
 	const seconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -10,6 +11,20 @@ export function formatDuration(milliseconds: number): string {
 	const minutes = Math.floor(seconds / 60) % 60;
 	return hours ? `${hours}h ${minutes}m ${seconds % 60}s`
 		: minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
+}
+
+// Same thresholds as Pi's footer token counts.
+export function formatTokens(count: number): string {
+	if (count < 1000) return count.toString();
+	if (count < 10000) return `${(count / 1000).toFixed(1)}k`;
+	if (count < 1000000) return `${Math.round(count / 1000)}k`;
+	if (count < 10000000) return `${(count / 1000000).toFixed(1)}M`;
+	return `${Math.round(count / 1000000)}M`;
+}
+
+export function workingText(durationMs: number, outputTokens: number): string {
+	const tokens = outputTokens ? ` • ↓ ${formatTokens(outputTokens)} ${outputTokens === 1 ? "token" : "tokens"}` : "";
+	return `Working • ${formatDuration(durationMs)}${tokens}`;
 }
 
 export function completionText(durationMs: number, completedAt: Date): string {
@@ -20,11 +35,14 @@ export function completionText(durationMs: number, completedAt: Date): string {
 export function registerTiming(pi: ExtensionAPI): void {
 	let started: number | undefined;
 	let timer: ReturnType<typeof setInterval> | undefined;
+	// Assistant message of the current turn. Its streamed content is estimated until the provider reports usage.
+	let response: Response | undefined;
 
 	function stop() {
 		if (timer) clearInterval(timer);
 		timer = undefined;
 		started = undefined;
+		response = undefined;
 	}
 
 	pi.registerEntryRenderer<TimingEntry>(timingEntryType, (entry, _options, theme) => entry.data
@@ -46,11 +64,16 @@ export function registerTiming(pi: ExtensionAPI): void {
 			if (entry.type === "custom_message" && entry.customType === timingEntryType) entries.splice(i, 1);
 		}
 	});
+	pi.on("turn_start", () => { response = undefined; });
+	pi.on("message_update", ({ message }) => { if (message.role === "assistant") response = { message, reported: 0 }; });
+	pi.on("message_end", ({ message }) => { if (message.role === "assistant") response = { message, reported: message.usage.output }; });
 	pi.on("agent_start", (_event, ctx) => {
 		if (ctx.mode !== "tui" || started !== undefined) return;
 		started = performance.now();
 		const update = () => {
-			if (started !== undefined) ctx.ui.setWorkingMessage(`Working • ${formatDuration(performance.now() - started)}`);
+			if (started === undefined) return;
+			const tokens = response ? response.reported || estimateTokens(response.message) : 0;
+			ctx.ui.setWorkingMessage(workingText(performance.now() - started, tokens));
 		};
 		update();
 		// Sub-second ticks keep the label from lagging behind or skipping a second.
