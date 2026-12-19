@@ -144,10 +144,10 @@ export async function classify(ctx: ExtensionContext, model: Model, event: ToolC
 
 	try {
 		const context = { systemPrompt: SYSTEM_PROMPT, messages: [{ role: "user" as const, content: [{ type: "text" as const, text }], timestamp: Date.now() }] };
-		// The lightest thinking a model supports. Some servers reject "off" when their chat template enables thinking.
+		// Low thinking keeps the check quick. Some servers reject "off" when their chat template enables thinking.
 		const request = (structured: boolean) => ctx.modelRegistry.streamSimple(model, context, {
 			signal,
-			reasoning: "minimal",
+			reasoning: "low",
 			...(structured ? { onPayload: (payload: unknown) => ({ ...(payload as object), response_format: VERDICT_FORMAT }) } : {}),
 		}).result();
 		// Chat-completions servers such as vLLM and OpenAI constrain the reply to the schema. Others rely on the prompt.
