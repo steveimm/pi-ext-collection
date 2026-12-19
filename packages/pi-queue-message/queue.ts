@@ -5,7 +5,8 @@ export type CompactionMessage = { text: string; mode: DeliveryMode };
 type QueuedMessage = Parameters<AgentSession["agent"]["followUp"]>[0];
 type Images = Parameters<AgentSession["steer"]>[1];
 type Enqueue = (text: string, images?: Images) => Promise<void>;
-type PreparedPrompt = { messageType: "user"; prompt: string; images?: Images };
+type PreparedInput = { text: string; images?: Images };
+type RunTrigger = { messageType: "user"; prompt: string; images?: Images };
 
 interface QueueState {
 	agent: {
@@ -18,8 +19,9 @@ interface QueueState {
 	_queueFollowUp: Enqueue;
 	_emitQueueUpdate(): void;
 	_queuedMessagesWithImages: WeakSet<QueuedMessage>;
-	_preparePrompt(text: string, options: { source: "interactive" }): Promise<PreparedPrompt | undefined>;
-	_startRun(prompt: PreparedPrompt, onStarted: () => void): Promise<void>;
+	_preparePrompt(text: string, options: { source: "interactive" }): Promise<PreparedInput | undefined>;
+	_validateModelAndAuth(): Promise<void>;
+	_startRun(trigger: RunTrigger, onStarted: () => void): Promise<void>;
 }
 
 // Pi has no public API for changing delivery mode on already-queued messages.
@@ -33,6 +35,7 @@ function queueState(session: AgentSession): QueueState {
 		|| typeof state._queueFollowUp !== "function"
 		|| typeof state._emitQueueUpdate !== "function"
 		|| typeof state._preparePrompt !== "function"
+		|| typeof state._validateModelAndAuth !== "function"
 		|| typeof state._startRun !== "function"
 		|| typeof state._queuedMessagesWithImages?.add !== "function") {
 		throw new Error("pi-queue-message does not support this Pi queue implementation.");
@@ -141,15 +144,16 @@ export function createMessageQueue(session: AgentSession, compactionMessages: ()
 					compacted.shift();
 					if (prepared) {
 						const message: QueuedMessage = {
-							role: "user", content: [{ type: "text", text: prepared.prompt }, ...(prepared.images ?? [])], timestamp: Date.now(),
+							role: "user", content: [{ type: "text", text: prepared.text }, ...(prepared.images ?? [])], timestamp: Date.now(),
 						};
 						if (prepared.images?.length) state._queuedMessagesWithImages.add(message);
 						held.push({ message, mode: raw.mode });
 					}
 				}
 				if (!held.length) return false;
+				await state._validateModelAndAuth();
+				if (disposed || cancelled) return false;
 				if (!session.isIdle) throw new Error("Pi started another operation. Queued messages were restored.");
-				if (!session.model) throw new Error("Select a model before sending queued messages.");
 				const images = held.flatMap(({ message }) => typeof message.content === "string" ? []
 					: message.content.filter(part => part.type === "image"));
 				if (force === operation) force = undefined;

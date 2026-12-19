@@ -145,7 +145,7 @@ test("an unsupported queue or mismatched display fails before moving messages", 
 });
 
 function forceRun(t, session, run) {
-	Object.defineProperty(session, "model", { value: { id: "fixture" } });
+	t.mock.method(session, "_validateModelAndAuth", async () => {});
 	return t.mock.method(session, "_startRun", run);
 }
 
@@ -157,7 +157,7 @@ test("force send submits both queues and compaction text once, preserving images
 	const notice = { role: "custom", customType: "background", content: "notice", display: false, timestamp: Date.now() };
 	session.agent.followUp(notice);
 	compaction.push({ text: "third", mode: "followUp" });
-	const prepare = t.mock.method(session, "_preparePrompt", async text => ({ messageType: "user", prompt: `processed ${text}` }));
+	const prepare = t.mock.method(session, "_preparePrompt", async text => ({ text: `processed ${text}` }));
 	const start = forceRun(t, session, async (prompt, onStarted) => { onStarted(); });
 	assert.equal(await queue.forceSend(), true);
 	assert.equal(prepare.mock.callCount(), 1);
@@ -196,7 +196,7 @@ test("failed submission restores prepared messages and attachments without repea
 	await session.steer("first", [image]);
 	const original = session.agent.steeringQueue.messages[0];
 	compaction.push({ text: "raw", mode: "followUp" });
-	const prepare = t.mock.method(session, "_preparePrompt", async () => ({ messageType: "user", prompt: "processed", images: [image] }));
+	const prepare = t.mock.method(session, "_preparePrompt", async () => ({ text: "processed", images: [image] }));
 	const start = forceRun(t, session, async () => { throw new Error("cannot start"); });
 	await assert.rejects(queue.forceSend(), /cannot start/);
 	assert.equal(session.agent.steeringQueue.messages[0], original);

@@ -73,7 +73,7 @@ They check force send during model generation, commands, code mode, and compacti
 They also check the hints, normal autocomplete, native edit-all, and Escape restoring messages without sending them.
 
 The extension adapts Pi's internal queue and run-preparation methods and observes its pending-message updates because the extension API does not expose these operations.
-It targets Pi 1.5.1 and disables its changes if the required structure is unsupported.
+It targets Pi 1.10.0 and disables its changes if the required structure is unsupported.
 
 ## License
 
