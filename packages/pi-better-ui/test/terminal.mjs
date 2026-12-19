@@ -149,8 +149,14 @@ async function run(mode, order) {
 		assert(!screen().includes("[pi-better-ui/worked]"));
 		await send("/pin");
 		await wait(() => screen().includes("x unpin"), "unpin action");
-		keys("x", "Escape");
-		await wait(() => !screen().includes("Pinned · Assistant") && !screen().includes("esc close"), "unpin restores full width");
+		keys("x");
+		await wait(() => !screen().includes("Pinned · Assistant") && screen().includes("p pin"), "unpin from the list");
+		keys("p", "Escape");
+		await wait(() => screen().includes("Pinned · Assistant") && !screen().includes("esc close"), "pin again");
+		assert.match(screen().split("\n")[0], /Pinned · Assistant +x$/);
+		keys("-l", "\x1b[<0;99;1M\x1b[<0;99;1m");
+		await wait(() => !screen().includes("Pinned · Assistant"), "close button restores full width");
+		assert.equal(entries().filter(entry => entry.type === "custom" && entry.customType === "pi-better-ui/pin").at(-1).data.id, null);
 		tmux("resize-window", "-t", "verify", "-x", "40", "-y", "18");
 		await wait(() => screen().split("\n")[0].includes("…"), "truncated sticky prompt after resize");
 		assert(visibleWidth(screen().split("\n")[0]) <= 40);

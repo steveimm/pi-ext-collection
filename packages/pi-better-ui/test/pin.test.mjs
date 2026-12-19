@@ -65,6 +65,27 @@ test("the pinned pane uses one third of the viewport and scrolls separately from
 	assert.equal(getScrollViewBox(frame(), chatScroll).rect.width, 47);
 });
 
+test("the x at the top right of the pinned pane unpins on click and leaves other clicks alone", () => {
+	const terminal = { columns: 100, rows: 24, write() {} };
+	const tui = new TuiAltScreen(terminal);
+	const chat = new ScrollView(new Text("CHAT", 0, 0), { primary: true });
+	let unpinned = 0;
+	const state = { message: pinnableMessages(history().getBranch())[1], requestRender() {}, unpin() { unpinned++; } };
+	const { root, pane } = createPinLayout(tui, chat, state, () => theme);
+	const heading = renderLayoutFrame(root, terminal.columns, terminal.rows, () => {}).lines[0];
+	assert.match(stripTerminalSequences(heading), /Pinned · Assistant +x $/);
+	assert.equal(visibleWidth(heading), 100);
+	const mouse = (type, x, y = 0) => pane.handleMouse({ type, button: "left", x, y, width: 33, height: 24 });
+	assert.equal(mouse("press", 3), undefined);
+	assert.equal(mouse("press", 31, 1), undefined);
+	assert.deepEqual(mouse("press", 31), { handled: true });
+	assert.equal(unpinned, 0);
+	assert.deepEqual(mouse("click", 31), { handled: true });
+	assert.equal(unpinned, 1);
+	assert.equal(pane.handleMouse({ type: "click", button: "left", x: 2, y: 0, width: 3, height: 24 }), undefined);
+	assert.equal(unpinned, 1);
+});
+
 test("the pin list pins from the list, offers unpin only on the pinned message, and stays open", async () => {
 	const tui = new TuiAltScreen({ columns: 90, rows: 25, write() {} });
 	tui.requestRender = () => {};

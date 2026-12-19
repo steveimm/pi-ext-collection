@@ -36,7 +36,7 @@ Pinning requires fullscreen mode.
 The chat uses two-thirds of the window and the pinned message uses one-third on the right, separated by a vertical line.
 You can keep chatting while the message stays visible and use the mouse wheel over the pinned pane to scroll it.
 Pinning another message replaces the current pin.
-Open `/pin` and press **x** to restore the full-width chat.
+Click the **x** at the top right of the pinned pane, or open `/pin` and press **x**, to restore the full-width chat.
 
 The pin is saved as UI-only session metadata and survives reloads and resumes.
 It does not add message content to model requests or summaries.

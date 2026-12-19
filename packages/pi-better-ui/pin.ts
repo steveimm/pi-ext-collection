@@ -4,7 +4,7 @@ import { LAYOUT_NODE } from "@earendil-works/pi-tui/dist/layout-node.js";
 
 export const pinEntryType = "pi-better-ui/pin";
 export type PinMessage = { id: string; role: "user" | "assistant"; text: string };
-export type PinState = { message: PinMessage | undefined; requestRender: () => void };
+export type PinState = { message: PinMessage | undefined; requestRender: () => void; unpin: () => void };
 
 export function pinnableMessages(entries: readonly SessionEntry[]): PinMessage[] {
 	return entries.flatMap(entry => {
@@ -23,6 +23,8 @@ export function pinnedMessage(entries: readonly SessionEntry[]): PinMessage | un
 }
 
 const roleLabel = (message: PinMessage) => message.role === "user" ? "You" : "Assistant";
+// The close button is " x " at the right end of the pinned pane's heading.
+const closeWidth = 3;
 
 export function createPinLayout(tui: TUI, chat: Component, state: PinState, theme: () => Theme) {
 	let displayed: PinMessage | undefined;
@@ -35,7 +37,9 @@ export function createPinLayout(tui: TUI, chat: Component, state: PinState, them
 				content.setText(displayed?.text ?? "");
 				scroll.scrollToStart();
 			}
-			return [theme().fg("accent", truncateToWidth(` Pinned · ${displayed ? roleLabel(displayed) : ""}`, width))];
+			const title = theme().fg("accent", ` Pinned · ${displayed ? roleLabel(displayed) : ""}`);
+			if (width <= closeWidth) return [truncateToWidth(title, width)];
+			return [`${truncateToWidth(title, width - closeWidth, "…", true)} ${theme().style("x", { fg: "text", bold: true })} `];
 		},
 		invalidate() { content.invalidate(); },
 	};
@@ -44,8 +48,13 @@ export function createPinLayout(tui: TUI, chat: Component, state: PinState, them
 		{ component: scroll, basis: 0, grow: 1, minSize: 1 },
 	]);
 	pane.handleMouse = event => {
-		if (event.type !== "wheel") return;
-		scroll.scrollBy(event.wheelDelta ?? 0);
+		if (event.type === "wheel") {
+			scroll.scrollBy(event.wheelDelta ?? 0);
+			return { handled: true };
+		}
+		const onClose = event.y === 0 && event.width > closeWidth && event.x >= event.width - closeWidth && event.button === "left";
+		if (!onClose || (event.type !== "press" && event.type !== "click")) return;
+		if (event.type === "click") state.unpin();
 		return { handled: true };
 	};
 	const divider: Component = {
@@ -65,7 +74,7 @@ export function createPinLayout(tui: TUI, chat: Component, state: PinState, them
 			] : [{ component: chat, basis: width }],
 		};
 	};
-	return { root, scroll };
+	return { root, scroll, pane };
 }
 
 export async function showPinList(ctx: ExtensionContext, state: PinState, pin: (message: PinMessage | undefined) => void): Promise<void> {
@@ -140,7 +149,12 @@ export async function showPinList(ctx: ExtensionContext, state: PinState, pin: (
 }
 
 export function registerPin(pi: ExtensionAPI): PinState {
-	const state: PinState = { message: undefined, requestRender() {} };
+	const state: PinState = { message: undefined, requestRender() {}, unpin: () => pin(undefined) };
+	function pin(message: PinMessage | undefined) {
+		state.message = message;
+		pi.appendEntry(pinEntryType, { id: message?.id ?? null });
+		state.requestRender();
+	}
 	const restore = (ctx: ExtensionContext) => {
 		state.message = pinnedMessage(ctx.sessionManager.getBranch());
 		state.requestRender();
@@ -152,11 +166,7 @@ export function registerPin(pi: ExtensionAPI): PinState {
 		description: "Pin a previous message beside the chat",
 		handler: async (_args, ctx) => {
 			if (ctx.mode !== "tui") { ctx.ui.notify("/pin requires TUI mode.", "error"); return; }
-			await showPinList(ctx, state, message => {
-				state.message = message;
-				pi.appendEntry(pinEntryType, { id: message?.id ?? null });
-				state.requestRender();
-			});
+			await showPinList(ctx, state, pin);
 		},
 	});
 	return state;
