@@ -14,6 +14,7 @@ The root npm package is private and is not published.
 | [Queue message](packages/pi-queue-message/README.md) | `@steveimm/pi-queue-message` | Toggle queued messages with Tab or interrupt and send them with Alt+S. |
 | [Web search](packages/pi-web-search/README.md) | `@steveimm/pi-web-search` | Search with Exa and read web pages with cached chunks and text lookup. |
 | [Better UI](packages/pi-better-ui/README.md) | `@steveimm/pi-better-ui` | Pin messages, keep user prompts visible while scrolling, show response duration and tokens, and show extension status in the input box. |
+| [Permissions](packages/pi-permissions/README.md) | `@steveimm/pi-permissions` | Choose yolo, manual, or auto approval for tool calls with `/permissions`. |
 
 Install each package independently:
 
@@ -25,6 +26,7 @@ pi install npm:@steveimm/pi-chat-template-kwargs
 
 ```text
 packages/
+  pi-permissions/
   pi-better-ui/
   pi-web-search/
   pi-queue-message/
