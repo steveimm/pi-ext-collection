@@ -1,6 +1,6 @@
 {
   "name": "@steveimm/pi-web-search",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Web search and readable page fetching for Pi",
   "scripts": {
     "check": "tsc --noEmit",
