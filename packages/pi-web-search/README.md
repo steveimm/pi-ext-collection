@@ -1,7 +1,7 @@
 # pi-web-search
 
 Web search and readable page fetching for Pi.
-Requires Pi 1.5.1 or later and Node.js 22.19 or later.
+Requires Pi 1.10.0 or later and Node.js 22.19 or later.
 
 ## Setup
 

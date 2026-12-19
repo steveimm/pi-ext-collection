@@ -1,6 +1,6 @@
 # pi-better-ui
 
-Message preview and pinning, sticky user prompts, and response timing for Pi 1.5.1 or later.
+Message preview and pinning, sticky user prompts, and response timing for Pi 1.10.0 or later.
 
 ## Usage
 
