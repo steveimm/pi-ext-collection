@@ -16,7 +16,7 @@ npm ci
 pi -e ./packages/pi-background
 ```
 
-Use Pi 1.5.1 or newer.
+Use Pi 1.10.0 or newer.
 Install globally or use `-e` so the extension stays loaded when you change directories.
 
 ## View and stop tasks
