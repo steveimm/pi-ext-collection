@@ -23,16 +23,6 @@ It checks for pi 1.10.0 or later, then shows a checklist of the extensions and r
 curl -fsSL https://raw.githubusercontent.com/steveimm/pi-ext-collection/main/install.sh | bash
 ```
 
-Use **Up/Down** to move, **Space** to toggle, **a** to toggle all, **Enter** to install, and **q** to quit.
-Extensions you already have are marked as installed and start unchecked.
-The script works with Linux and macOS, including macOS's built-in bash 3.2.
-
-You can also install each package independently:
-
-```bash
-pi install npm:@steveimm/pi-chat-template-kwargs
-```
-
 ## Structure
 
 ```text
@@ -85,8 +75,9 @@ Keep one root lockfile and use npm to update it when dependencies change.
 5. Add a `tsconfig.json` extending `../../tsconfig.base.json` with `"include": ["**/*.ts"]`, and a `check` script running `tsc --noEmit`.
 6. Declare imported Pi packages as `peerDependencies` with `"*"` and as `devDependencies` for local type checking, following the existing extension.
 7. Add third-party runtime dependencies to that workspace with `npm install <dependency> --workspace=packages/<extension-name>`.
-8. Set the repository URL and `repository.directory`, and add the extension to the table above, the package dropdown in `.github/workflows/publish.yml`, and the `NAMES` and `SUMMARIES` lists in `install.sh`.
-9. Run `npm install` and `npm run check` from the root.
+8. Set the repository URL and `repository.directory`, and add the extension to the table above and the package dropdown in `.github/workflows/publish.yml`.
+9. Add the extension to the installer: put its directory name in `NAMES` and a short description in `SUMMARIES` in `install.sh`, at the same position in both lists.
+10. Run `npm install` and `npm run check` from the root.
 
 Keep extensions self-contained, without relative imports into sibling packages.
 If an extension gains more source files or assets, update its `files` allowlist.
