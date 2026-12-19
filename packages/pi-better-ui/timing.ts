@@ -53,7 +53,8 @@ export function registerTiming(pi: ExtensionAPI): void {
 			if (started !== undefined) ctx.ui.setWorkingMessage(`Working • ${formatDuration(performance.now() - started)}`);
 		};
 		update();
-		timer = setInterval(update, 1000);
+		// Sub-second ticks keep the label from lagging behind or skipping a second.
+		timer = setInterval(update, 250);
 		timer.unref();
 	});
 	pi.on("agent_settled", (_event, ctx) => {
