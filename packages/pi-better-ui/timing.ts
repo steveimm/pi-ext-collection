@@ -3,7 +3,7 @@ import { Text } from "@earendil-works/pi-tui";
 
 export const timingEntryType = "pi-better-ui/worked";
 type TimingEntry = { text: string; durationMs: number; completedAt: string };
-type Response = { message: Parameters<typeof estimateTokens>[0]; reported: number };
+type Message = Parameters<typeof estimateTokens>[0];
 
 export function formatDuration(milliseconds: number): string {
 	const seconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -23,7 +23,7 @@ export function formatTokens(count: number): string {
 }
 
 export function workingText(durationMs: number, outputTokens: number): string {
-	const tokens = outputTokens ? ` • ↓ ${formatTokens(outputTokens)} ${outputTokens === 1 ? "token" : "tokens"}` : "";
+	const tokens = outputTokens ? ` • ${formatTokens(outputTokens)} ${outputTokens === 1 ? "token" : "tokens"}` : "";
 	return `Working • ${formatDuration(durationMs)}${tokens}`;
 }
 
@@ -35,14 +35,16 @@ export function completionText(durationMs: number, completedAt: Date): string {
 export function registerTiming(pi: ExtensionAPI): void {
 	let started: number | undefined;
 	let timer: ReturnType<typeof setInterval> | undefined;
-	// Assistant message of the current turn. Its streamed content is estimated until the provider reports usage.
-	let response: Response | undefined;
+	// Output tokens of this run's finished responses, plus the streaming response, which is estimated until it ends.
+	let finishedTokens = 0;
+	let streaming: Message | undefined;
 
 	function stop() {
 		if (timer) clearInterval(timer);
 		timer = undefined;
 		started = undefined;
-		response = undefined;
+		finishedTokens = 0;
+		streaming = undefined;
 	}
 
 	pi.registerEntryRenderer<TimingEntry>(timingEntryType, (entry, _options, theme) => entry.data
@@ -64,16 +66,18 @@ export function registerTiming(pi: ExtensionAPI): void {
 			if (entry.type === "custom_message" && entry.customType === timingEntryType) entries.splice(i, 1);
 		}
 	});
-	pi.on("turn_start", () => { response = undefined; });
-	pi.on("message_update", ({ message }) => { if (message.role === "assistant") response = { message, reported: 0 }; });
-	pi.on("message_end", ({ message }) => { if (message.role === "assistant") response = { message, reported: message.usage.output }; });
+	pi.on("message_update", ({ message }) => { if (started !== undefined && message.role === "assistant") streaming = message; });
+	pi.on("message_end", ({ message }) => {
+		if (started === undefined || message.role !== "assistant") return;
+		streaming = undefined;
+		finishedTokens += message.usage.output || estimateTokens(message);
+	});
 	pi.on("agent_start", (_event, ctx) => {
 		if (ctx.mode !== "tui" || started !== undefined) return;
 		started = performance.now();
 		const update = () => {
 			if (started === undefined) return;
-			const tokens = response ? response.reported || estimateTokens(response.message) : 0;
-			ctx.ui.setWorkingMessage(workingText(performance.now() - started, tokens));
+			ctx.ui.setWorkingMessage(workingText(performance.now() - started, finishedTokens + (streaming ? estimateTokens(streaming) : 0)));
 		};
 		update();
 		// Sub-second ticks keep the label from lagging behind or skipping a second.

@@ -60,15 +60,15 @@ Your input draft and pinned message are preserved.
 
 ## Response timing
 
-The native loading animation shows elapsed time beside its label, followed by the number of tokens the model has generated in the current turn:
+The native loading animation shows elapsed time beside its label, followed by the number of tokens the model has generated:
 
 ```text
-Working • 15s • ↓ 1.2k tokens
+Working • 15s • 1.2k tokens
 ```
 
-The token count starts again with each model request, so after a tool call it covers only the new response.
-While a response streams, the count is estimated from its text, thinking, and tool calls.
-When the response ends, the count changes to the output tokens reported by the provider.
+Like the duration, the token count covers the whole run and adds up every model response, including those between tool calls.
+While a response streams, its tokens are estimated from its text, thinking, and tool calls.
+When the response ends, the estimate is replaced by the output tokens reported by the provider.
 Counts of 1,000 or more use k and M, as in Pi's footer.
 
 When the run ends, a line follows the response:
