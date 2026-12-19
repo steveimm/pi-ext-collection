@@ -1,6 +1,10 @@
 import { getMarkdownTheme, getSelectListTheme, type ExtensionAPI, type ExtensionContext, type SessionEntry, type Theme } from "@earendil-works/pi-coding-agent";
 import { HStack, isViewportTUI, Markdown, matchesKey, ScrollView, SelectList, stripTerminalSequences, Text, truncateToWidth, VStack, type Component, type TUI } from "@earendil-works/pi-tui";
-import { LAYOUT_NODE } from "@earendil-works/pi-tui/dist/layout-node.js";
+import type { LAYOUT_NODE as PiTuiLayoutNode } from "@earendil-works/pi-tui/dist/layout-node.js";
+
+// pi-tui keeps its layout key out of the package entry, and Pi only maps entry imports for installed extensions.
+// Symbol.for returns the same key pi-tui registers. The type-only import above is removed from the emitted code.
+const LAYOUT_NODE: typeof PiTuiLayoutNode = Symbol.for("@earendil-works/pi-tui/layout-node") as typeof PiTuiLayoutNode;
 
 export const pinEntryType = "pi-better-ui/pin";
 export type PinMessage = { id: string; role: "user" | "assistant"; text: string };
