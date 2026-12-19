@@ -1,4 +1,4 @@
-import { accessSync, closeSync, constants, existsSync, openSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { SessionManager, type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
@@ -40,6 +40,7 @@ function prepareSession(ctx: ExtensionCommandContext, directory: string): { path
 	if (!source || !header) throw new Error("/cd requires a persistent session. Restart Pi without --no-session.");
 
 	const sessionDir = SessionManager.create(directory).getSessionDir();
+	mkdirSync(sessionDir, { recursive: true });
 	const path = join(sessionDir, basename(source));
 	const content = existsSync(source) ? readFileSync(source) : undefined;
 	const entries = ctx.sessionManager.getEntries();
