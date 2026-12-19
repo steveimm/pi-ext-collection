@@ -1,6 +1,6 @@
 # pi-better-ui
 
-Message pinning, sticky user prompts, and response timing for Pi 1.10.0 or later.
+Message pinning, sticky user prompts, response timing, and an input box status for Pi 1.10.0 or later.
 
 ## Usage
 
@@ -53,6 +53,19 @@ Long prompts are shortened to one line.
 The pinned row is separate from transcript content, so it does not add messages or duplicate text in transcript searches.
 The extension respects Pi's selected TUI mode and does not switch to fullscreen automatically.
 Sticky prompts are unavailable in regular mode, where the terminal controls scrollback.
+
+## Input box status
+
+Other extensions can show short text at the right end of the input box's bottom border by emitting on Pi's event bus:
+
+```ts
+pi.events.emit("pi-better-ui:input-status", { key: "my-extension", text: "auto mode" });
+```
+
+Emit again with the same key to change the text, or without `text` to remove it.
+Texts from several extensions are joined with ` · `.
+The text is hidden when the window is too narrow to fit it.
+[pi-permissions](../pi-permissions/README.md) uses this to show its mode.
 
 ## Response navigation
 

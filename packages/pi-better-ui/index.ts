@@ -2,9 +2,11 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerTiming } from "./timing.js";
 import { registerStickyPrompt } from "./sticky.js";
 import { createPinLayout, registerPin } from "./pin.js";
+import { registerInputStatus } from "./input-status.js";
 
 export default function (pi: ExtensionAPI) {
 	registerTiming(pi);
+	registerInputStatus(pi);
 	const pin = registerPin(pi);
 	registerStickyPrompt(pi, (tui, chat, theme) => {
 		pin.requestRender = () => tui.requestRender();
