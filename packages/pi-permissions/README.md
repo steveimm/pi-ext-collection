@@ -55,4 +55,9 @@ Unlike Qwen Code, which rejects a flagged call and lets the agent continue, this
 
 ```bash
 npm run check --workspace=packages/pi-permissions
+npm test --workspace=packages/pi-permissions
+npm run test:terminal --workspace=packages/pi-permissions
 ```
+
+Terminal tests require tmux and use a local fixture provider.
+They check each mode, read-only tools, approval prompts, rejection, classifier verdicts and failures, and the mode label in pi-better-ui's input box, in fullscreen and regular modes.

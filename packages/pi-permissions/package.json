@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "description": "Yolo, manual, and auto tool approval modes for Pi",
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "test:terminal": "node test/terminal.mjs"
   },
   "keywords": [
     "pi-package"
@@ -39,6 +41,7 @@
     "node": ">=22.19.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.10.0"
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "jiti": "2.7.0"
   }
 }
