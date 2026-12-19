@@ -122,14 +122,14 @@ export async function showBackgroundTasks(manager: BackgroundManager, ctx: Exten
 				const heading = title.render(width);
 				const hints = hint.render(width);
 				const messages = message ? feedback.render(width) : [];
-				let body: string[];
+				let body: readonly string[];
 				if (detail) {
 					detailBody.setText(detailText(detail));
 					const lines = detailBody.render(width);
 					detailHeight = Math.max(1, Math.min(20, tui.terminal.rows - heading.length - hints.length - messages.length - 6));
 					detailOffset = Math.max(0, Math.min(detailOffset, lines.length - detailHeight));
 					body = lines.slice(detailOffset, detailOffset + detailHeight);
-					if (lines.length > detailHeight) body.push(theme.fg("dim", ` ${detailOffset + 1}-${detailOffset + body.length}/${lines.length}`));
+					if (lines.length > detailHeight) body = [...body, theme.fg("dim", ` ${detailOffset + 1}-${detailOffset + body.length}/${lines.length}`)];
 				} else {
 					body = tasks.length ? list.render(width) : new Text("No active background tasks.", 1, 0).render(width);
 				}

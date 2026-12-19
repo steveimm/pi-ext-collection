@@ -13,7 +13,7 @@ class BackgroundHint implements Component {
 		this.hint = hint;
 	}
 
-	render(width: number): string[] {
+	render(width: number): readonly string[] {
 		const lines = this.body.render(width);
 		if (!this.enabled()) return lines;
 		let index = lines.length - 1;

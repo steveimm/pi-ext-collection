@@ -54,11 +54,9 @@ export function attachBackgroundStatus(manager: BackgroundManager, ctx: Extensio
 			focused: false,
 			render(width: number) {
 				const lines = footer.render(width);
-				if (tasks.length && lines[1] !== undefined) {
-					const text = ctx.ui.theme.fg("accent", truncateToWidth(counts(tasks), width));
-					lines[1] = centerStatus(lines[1], this.focused ? ctx.ui.theme.inverse(text) : text, width);
-				}
-				return lines;
+				if (!tasks.length || lines[1] === undefined) return lines;
+				const text = ctx.ui.theme.fg("accent", truncateToWidth(counts(tasks), width));
+				return [lines[0]!, centerStatus(lines[1], this.focused ? ctx.ui.theme.inverse(text) : text, width), ...lines.slice(2)];
 			},
 			handleInput(data: string) {
 				if (keys.matches(data, "tui.editor.cursorDown")) return;
