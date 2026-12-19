@@ -90,4 +90,4 @@ npm run test:terminal --workspace=packages/pi-better-ui
 
 Terminal tests require tmux and use a local fixture provider.
 They check previews, pinned panes, scrolling, narrow windows, mode changes, reloads, tool execution, interruption, and compatibility with `pi-background` and `pi-queue-message`.
-The fullscreen adapter uses Pi's rendered component layout and is verified against Pi 1.5.1.
+The fullscreen adapter uses Pi's rendered component layout and is verified against Pi 1.10.0.

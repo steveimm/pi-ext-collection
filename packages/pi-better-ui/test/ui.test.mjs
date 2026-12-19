@@ -15,7 +15,7 @@ function viewport(t, source) {
 	const document = { render: width => {
 		renders++;
 		const lines = source(width);
-		document.mouseLayout = { children: lines.map(line => ({ component: line.startsWith(begin) ? Object.create(UserMessageComponent.prototype) : {}, height: 1 })) };
+		document.childLines = { children: lines.map(line => line.startsWith(begin) ? Object.create(UserMessageComponent.prototype) : {}), parts: lines.map(line => [line]) };
 		return lines;
 	}, invalidate() {} };
 	const originalRender = document.render;
@@ -46,10 +46,10 @@ function viewport(t, source) {
 
 test("prompt selection follows the first visible answer and hides while its prompt is visible", () => {
 	const user = () => Object.create(UserMessageComponent.prototype);
-	const document = { mouseLayout: { children: [
-		{ component: {}, height: 1 }, { component: user(), height: 3 }, { component: {}, height: 1 },
-		{ component: user(), height: 1 }, { component: {}, height: 1 },
-	] } };
+	const document = { childLines: {
+		children: [{}, user(), {}, user(), {}],
+		parts: [[""], Array(3).fill(""), [""], [""], [""]],
+	} };
 	const { prompts } = findMessages(document, ["header", begin + " ", "First\tquestion", " " + end, "answer", begin + "Second question" + end, begin + "assistant" + end]);
 	assert.equal(prompts.length, 2);
 	assert.equal(promptAbove(prompts, 0), undefined);

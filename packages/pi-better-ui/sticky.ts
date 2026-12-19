@@ -3,10 +3,12 @@ import { isViewportTUI, Markdown, stripTerminalSequences, truncateToWidth, visib
 
 export type PromptRange = { start: number; end: number; text: string };
 type ResponsePosition = { start: number; component: Component };
+type ChildLines = { children: readonly Component[]; parts: readonly (readonly string[])[] };
 
 function renderedChildren(component: Component): { component: Component; height: number }[] {
-	if (!("mouseLayout" in component) || !component.mouseLayout) return [];
-	return (component.mouseLayout as { children: { component: Component; height: number }[] }).children;
+	if (!("childLines" in component) || !component.childLines) return [];
+	const { children, parts } = component.childLines as ChildLines;
+	return children.map((child, index) => ({ component: child, height: parts[index]?.length ?? 0 }));
 }
 
 export function findMessages(document: Component, lines: readonly string[]): { prompts: PromptRange[]; responses: ResponsePosition[] } {
@@ -75,7 +77,7 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 	if (!document) throw new Error("Pi's transcript viewport has no document.");
 	const originalRender = document.render;
 	const originalLayout = scroll.updateLayout;
-	let prefetched: { width: number; lines: string[] } | undefined;
+	let prefetched: { width: number; lines: readonly string[] } | undefined;
 	let prompts: PromptRange[] = [];
 	let responses: ResponsePosition[] = [];
 	let lastJump: (ResponsePosition & { scrollTop: number }) | undefined;
@@ -116,7 +118,8 @@ export function attachStickyPrompt(tui: TUI, originalRoot: Component, scroll: Sc
 	const updateLayout: ScrollView["updateLayout"] = (contentHeight, viewportHeight, requestRender) => {
 		originalLayout.call(scroll, contentHeight, viewportHeight, requestRender);
 		if (lastJump && lastJump.scrollTop !== scroll.scrollTop) lastJump = undefined;
-		if (!disposed && selected(contentHeight, viewportHeight + (shown === undefined ? 0 : 1)) !== shown) requestRender();
+		// Pi 1.10 reuses component output on scroll-only frames, so the header needs a full render.
+		if (!disposed && selected(contentHeight, viewportHeight + (shown === undefined ? 0 : 1)) !== shown) tui.requestRender();
 	};
 	const root = new VStack([
 		{ component: header, basis: "auto", grow: 0, shrink: 0, maxSize: 1 },

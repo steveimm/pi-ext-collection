@@ -107,7 +107,7 @@ export async function showPeek(ctx: ExtensionContext, state: PeekState, pin: (me
 					...(notice ? new Text(theme.fg("warning", notice), 1, 0).render(width) : []),
 					...new Text(actions.join(" · "), 1, 0).render(width)];
 				pageSize = Math.max(1, Math.floor(tui.terminal.rows * 0.8) - title.length - footer.length);
-				let lines: string[];
+				let lines: readonly string[];
 				if (content) {
 					const all = content.render(width);
 					offset = Math.max(0, Math.min(offset, all.length - pageSize));
