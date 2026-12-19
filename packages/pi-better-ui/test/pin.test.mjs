@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { initTheme, SessionManager } from "@earendil-works/pi-coding-agent";
 import { getKeybindings, ScrollView, stripTerminalSequences, Text, TuiAltScreen, visibleWidth, VStack } from "@earendil-works/pi-tui";
-import { createPeekLayout, peekMessages, pinEntryType, pinnedMessage, registerPeek, showPeek } from "../peek.ts";
+import { createPinLayout, pinEntryType, pinnableMessages, pinnedMessage, registerPin, showPinList } from "../pin.ts";
 import { assertKeyHints } from "../../../test/helpers.mjs";
 
 const { renderLayoutFrame, getScrollViewBox } = await import(new URL("./layout.js", import.meta.resolve("@earendil-works/pi-tui")));
@@ -18,10 +18,10 @@ function history() {
 	return session;
 }
 
-test("peek includes user and assistant text and restores branch-local pins without changing model context", () => {
+test("the pin list includes user and assistant text and restores branch-local pins without changing model context", () => {
 	const session = history();
 	const events = new Map();
-	const messages = peekMessages(session.getBranch());
+	const messages = pinnableMessages(session.getBranch());
 	assert.equal(messages.length, 2);
 	assert.equal(messages[0].text, "Original question\n\n[Image]");
 	assert(!JSON.stringify(messages).includes("PRIVATE_THINKING"));
@@ -30,7 +30,7 @@ test("peek includes user and assistant text and restores branch-local pins witho
 	session.appendCustomEntry(pinEntryType, { id: messages[1].id });
 	assert.deepEqual(pinnedMessage(session.getBranch()), messages[1]);
 	assert.deepEqual(session.buildSessionProjection().messages, before);
-	const state = registerPeek({ on: (name, handler) => events.set(name, handler), registerCommand() {} });
+	const state = registerPin({ on: (name, handler) => events.set(name, handler), registerCommand() {} });
 	events.get("session_start")({}, { sessionManager: session });
 	assert.deepEqual(state.message, messages[1]);
 	session.appendCustomEntry(pinEntryType, { id: null });
@@ -45,10 +45,10 @@ test("the pinned pane uses one third of the viewport and scrolls separately from
 	const chatScroll = new ScrollView(new Text("CHAT\n".repeat(100), 0, 0), { primary: true });
 	const chat = new VStack([{ component: chatScroll, basis: 0, grow: 1 }, new Text("EDITOR", 0, 0)]);
 	const state = { message: undefined, requestRender() {} };
-	const pane = createPeekLayout(tui, chat, state, () => theme);
+	const pane = createPinLayout(tui, chat, state, () => theme);
 	const frame = () => renderLayoutFrame(pane.root, terminal.columns, terminal.rows, () => {});
 	assert.equal(getScrollViewBox(frame(), chatScroll).rect.width, 100);
-	state.message = peekMessages(history().getBranch())[1];
+	state.message = pinnableMessages(history().getBranch())[1];
 	let split = frame();
 	assert.equal(getScrollViewBox(split, chatScroll).rect.width, 66);
 	assert.equal(getScrollViewBox(split, pane.scroll).rect.width, 33);
@@ -65,46 +65,51 @@ test("the pinned pane uses one third of the viewport and scrolls separately from
 	assert.equal(getScrollViewBox(frame(), chatScroll).rect.width, 47);
 });
 
-test("peek previews and scrolls a message, pins it, and unpins through the browser", async () => {
-	const session = history();
+test("the pin list pins from the list, offers unpin only on the pinned message, and stays open", async () => {
 	const tui = new TuiAltScreen({ columns: 90, rows: 25, write() {} });
 	tui.requestRender = () => {};
 	const state = { message: undefined, requestRender() {} };
-	let browser;
-	const ctx = { sessionManager: session, ui: { custom: factory => new Promise(done => {
-		browser = factory(tui, theme, getKeybindings(), done);
+	let list;
+	const ctx = { sessionManager: history(), ui: { custom: factory => new Promise(done => {
+		list = factory(tui, theme, getKeybindings(), done);
 	}) } };
-	const pin = message => { state.message = message; };
-	const opened = showPeek(ctx, state, pin);
-	assert(browser.render(80).map(stripTerminalSequences).join("\n").includes("Assistant: ANSWER_0"));
-	browser.handleInput("\r");
-	let lines = browser.render(80);
-	assert(lines.map(stripTerminalSequences).join("\n").includes("Peek · Assistant"));
+	const opened = showPinList(ctx, state, message => { state.message = message; });
+	const text = () => list.render(80).map(stripTerminalSequences).join("\n");
+	const lines = list.render(80);
+	assert(text().includes("Assistant: ANSWER_0"));
+	assert(lines.every(line => visibleWidth(line) === 80));
+	assert.match(stripTerminalSequences(lines[0]), /^╭─+╮$/);
+	assert.match(stripTerminalSequences(lines.at(-1)), /^╰─+╯$/);
 	assertKeyHints(lines.find(line => stripTerminalSequences(line).includes("p pin")), ["↑/↓", "p", "esc"]);
-	browser.handleInput("\x1b[6~");
-	assert(!/\bANSWER_0\b/.test(browser.render(80).map(stripTerminalSequences).join("\n")));
-	browser.handleInput("p");
-	await opened;
-	assert.equal(state.message.role, "assistant");
-	const reopened = showPeek(ctx, state, pin);
-	browser.render(80);
-	browser.handleInput("x");
+	list.handleInput("\r");
 	assert.equal(state.message, undefined);
-	browser.handleInput("\x1b");
-	await reopened;
+	list.handleInput("p");
+	assert.equal(state.message.role, "assistant");
+	assertKeyHints(list.render(80).find(line => stripTerminalSequences(line).includes("x unpin")), ["↑/↓", "x", "esc"]);
+	assert(!text().includes("p pin"));
+	list.handleInput("\x1b[B");
+	assert(text().includes("p pin") && !text().includes("x unpin"));
+	list.handleInput("x");
+	assert.equal(state.message.role, "assistant");
+	list.handleInput("p");
+	assert.equal(state.message.role, "user");
+	assert(text().includes("x unpin"));
+	list.handleInput("x");
+	assert.equal(state.message, undefined);
+	assert(text().includes("p pin"));
+	list.handleInput("\x1b");
+	await opened;
 });
 
-test("regular-mode preview stays open when pinning is unavailable", async () => {
-	let browser;
+test("the pin list explains that pinning requires fullscreen in regular mode", async () => {
+	let list;
 	const ctx = { sessionManager: history(), ui: { custom: factory => new Promise(done => {
-		browser = factory({ terminal: { rows: 25 }, requestRender() {} }, theme, getKeybindings(), done);
+		list = factory({ terminal: { rows: 25 }, requestRender() {} }, theme, getKeybindings(), done);
 	}) } };
-	const opened = showPeek(ctx, { message: undefined }, () => assert.fail("Must not pin in regular mode"));
-	browser.render(80);
-	browser.handleInput("\r");
-	browser.handleInput("p");
-	assert(browser.render(80).map(stripTerminalSequences).join("\n").includes("Pinning requires fullscreen mode."));
-	browser.handleInput("\x1b");
-	browser.handleInput("\x1b");
+	const opened = showPinList(ctx, { message: undefined }, () => assert.fail("Must not pin in regular mode"));
+	list.render(80);
+	list.handleInput("p");
+	assert(list.render(80).map(stripTerminalSequences).join("\n").includes("Pinning requires fullscreen mode."));
+	list.handleInput("\x1b");
 	await opened;
 });

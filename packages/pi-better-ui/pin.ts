@@ -3,10 +3,10 @@ import { HStack, isViewportTUI, Markdown, matchesKey, ScrollView, SelectList, st
 import { LAYOUT_NODE } from "@earendil-works/pi-tui/dist/layout-node.js";
 
 export const pinEntryType = "pi-better-ui/pin";
-export type PeekMessage = { id: string; role: "user" | "assistant"; text: string };
-export type PeekState = { message: PeekMessage | undefined; requestRender: () => void };
+export type PinMessage = { id: string; role: "user" | "assistant"; text: string };
+export type PinState = { message: PinMessage | undefined; requestRender: () => void };
 
-export function peekMessages(entries: readonly SessionEntry[]): PeekMessage[] {
+export function pinnableMessages(entries: readonly SessionEntry[]): PinMessage[] {
 	return entries.flatMap(entry => {
 		if (entry.type !== "message" || (entry.message.role !== "user" && entry.message.role !== "assistant")) return [];
 		const { role, content } = entry.message;
@@ -16,16 +16,16 @@ export function peekMessages(entries: readonly SessionEntry[]): PeekMessage[] {
 	});
 }
 
-export function pinnedMessage(entries: readonly SessionEntry[]): PeekMessage | undefined {
+export function pinnedMessage(entries: readonly SessionEntry[]): PinMessage | undefined {
 	const saved = [...entries].reverse().find(entry => entry.type === "custom" && entry.customType === pinEntryType);
 	const data = saved?.type === "custom" ? saved.data as { id?: string | null } | undefined : undefined;
-	return data?.id ? peekMessages(entries).find(message => message.id === data.id) : undefined;
+	return data?.id ? pinnableMessages(entries).find(message => message.id === data.id) : undefined;
 }
 
-const roleLabel = (message: PeekMessage) => message.role === "user" ? "You" : "Assistant";
+const roleLabel = (message: PinMessage) => message.role === "user" ? "You" : "Assistant";
 
-export function createPeekLayout(tui: TUI, chat: Component, state: PeekState, theme: () => Theme) {
-	let displayed: PeekMessage | undefined;
+export function createPinLayout(tui: TUI, chat: Component, state: PinState, theme: () => Theme) {
+	let displayed: PinMessage | undefined;
 	const content = new Markdown("", 1, 0, getMarkdownTheme());
 	const scroll = new ScrollView(content, { overscroll: "contain", scrollbar: "auto" });
 	const heading: Component = {
@@ -68,12 +68,9 @@ export function createPeekLayout(tui: TUI, chat: Component, state: PeekState, th
 	return { root, scroll };
 }
 
-export async function showPeek(ctx: ExtensionContext, state: PeekState, pin: (message: PeekMessage | undefined) => void): Promise<void> {
-	const messages = peekMessages(ctx.sessionManager.getBranch()).reverse();
+export async function showPinList(ctx: ExtensionContext, state: PinState, pin: (message: PinMessage | undefined) => void): Promise<void> {
+	const messages = pinnableMessages(ctx.sessionManager.getBranch()).reverse();
 	await ctx.ui.custom<void>((tui, theme, keys, done) => {
-		let preview: PeekMessage | undefined;
-		let content: Markdown | undefined;
-		let offset = 0;
 		let pageSize = 1;
 		let list: SelectList;
 		let listHeight = 0;
@@ -83,77 +80,67 @@ export async function showPeek(ctx: ExtensionContext, state: PeekState, pin: (me
 			label: `${roleLabel(message)}: ${stripTerminalSequences(message.text).replace(/\s+/gu, " ").slice(0, 200)}`,
 		}));
 		const hint = (key: string, action: string) => theme.style(key, { fg: "text", bold: true }) + theme.fg("dim", ` ${action}`);
+		const border = (text: string) => theme.fg("border", text);
+		const selected = () => messages.find(message => message.id === list.getSelectedItem()?.value);
 		function resizeList(height: number) {
 			if (height === listHeight) return;
-			const selected = list?.getSelectedItem()?.value ?? state.message?.id;
+			const current = list?.getSelectedItem()?.value ?? state.message?.id;
 			list = new SelectList(items, height, getSelectListTheme());
-			list.setSelectedIndex(Math.max(0, items.findIndex(item => item.value === selected)));
-			list.onSelect = item => {
-				preview = messages.find(message => message.id === item.value);
-				content = preview ? new Markdown(preview.text, 1, 0, getMarkdownTheme()) : undefined;
-				offset = 0;
-			};
+			list.setSelectedIndex(Math.max(0, items.findIndex(item => item.value === current)));
 			listHeight = height;
 		}
 		resizeList(8);
 		return {
 			capturesViewportInput: true,
 			render(width) {
-				const title = new Text(theme.fg("accent", theme.bold(preview ? `Peek · ${roleLabel(preview)}` : "Peek")), 1, 0).render(width);
-				const actions = preview ? [hint("↑/↓", "scroll"), hint("p", "pin")] : [hint("↑/↓", "select"), hint("enter", "view")];
-				if (state.message) actions.push(hint("x", "unpin"));
-				actions.push(hint("esc", preview ? "back" : "close"));
-				const footer = [theme.fg("dim", "─".repeat(width)),
-					...(notice ? new Text(theme.fg("warning", notice), 1, 0).render(width) : []),
-					...new Text(actions.join(" · "), 1, 0).render(width)];
-				pageSize = Math.max(1, Math.floor(tui.terminal.rows * 0.8) - title.length - footer.length);
-				let lines: readonly string[];
-				if (content) {
-					const all = content.render(width);
-					offset = Math.max(0, Math.min(offset, all.length - pageSize));
-					lines = all.slice(offset, offset + pageSize);
-				} else {
-					resizeList(pageSize);
-					lines = items.length ? list.render(width).slice(0, pageSize) : new Text("No previous messages.", 1, 0).render(width);
-				}
-				return [...title, ...lines, ...Array(Math.max(0, pageSize - lines.length)).fill(""), ...footer];
+				const inner = Math.max(1, width - 4);
+				const current = selected();
+				const actions = [hint("↑/↓", "select")];
+				if (current) actions.push(current.id === state.message?.id ? hint("x", "unpin") : hint("p", "pin"));
+				actions.push(hint("esc", "close"));
+				const footer = [theme.fg("dim", "─".repeat(inner)),
+					...(notice ? new Text(theme.fg("warning", notice), 0, 0).render(inner) : []),
+					...new Text(actions.join(" · "), 0, 0).render(inner)];
+				// Three rows hold the top border, the title, and the bottom border.
+				pageSize = Math.max(1, Math.floor(tui.terminal.rows * 0.8) - 3 - footer.length);
+				resizeList(pageSize);
+				const lines = items.length ? list.render(inner).slice(0, pageSize) : new Text("No previous messages.", 0, 0).render(inner);
+				const body = [theme.fg("accent", theme.bold("Pin")), ...lines, ...Array(Math.max(0, pageSize - lines.length)).fill(""), ...footer];
+				return [
+					border(`╭${"─".repeat(Math.max(0, width - 2))}╮`),
+					...body.map(line => `${border("│")} ${truncateToWidth(line, inner, "…", true)} ${border("│")}`),
+					border(`╰${"─".repeat(Math.max(0, width - 2))}╯`),
+				];
 			},
 			handleInput(data) {
 				notice = "";
-				if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) {
-					if (preview) { preview = undefined; content = undefined; }
-					else done();
-				} else if (matchesKey(data, "x") && state.message) {
-					pin(undefined);
-				} else if (matchesKey(data, "p") && preview) {
-					if (!isViewportTUI(tui)) notice = "Pinning requires fullscreen mode.";
-					else { pin(preview); done(); }
-				} else if (preview) {
-					if (keys.matches(data, "tui.select.up")) offset--;
-					else if (keys.matches(data, "tui.select.down")) offset++;
-					else if (keys.matches(data, "tui.select.pageUp")) offset -= pageSize;
-					else if (keys.matches(data, "tui.select.pageDown")) offset += pageSize;
-					else if (matchesKey(data, "home")) offset = 0;
-					else if (matchesKey(data, "end")) offset = Number.MAX_SAFE_INTEGER;
+				const current = selected();
+				const pinned = current !== undefined && current.id === state.message?.id;
+				if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) done();
+				else if (matchesKey(data, "x")) { if (pinned) pin(undefined); }
+				else if (matchesKey(data, "p")) {
+					if (current && !pinned) {
+						if (isViewportTUI(tui)) pin(current);
+						else notice = "Pinning requires fullscreen mode.";
+					}
 				} else list.handleInput(data);
 				tui.requestRender();
 			},
-			invalidate() { content?.invalidate(); list.invalidate(); },
+			invalidate() { list.invalidate(); },
 			handleMouse(event) {
 				if (event.type === "wheel") {
-					if (preview) offset += event.wheelDelta ?? 0;
-					else list.handleMouse(event);
+					list.handleMouse(event);
 					return { handled: true };
 				}
-				if (!preview && event.y > 0 && event.y <= pageSize) return list.handleMouse({ ...event, y: event.y - 1, height: pageSize });
+				if (event.y >= 2 && event.y < 2 + pageSize) return list.handleMouse({ ...event, y: event.y - 2, height: pageSize });
 				return undefined;
 			},
 		};
 	}, { overlay: true, overlayOptions: { width: "90%", maxHeight: "90%", anchor: "center" } });
 }
 
-export function registerPeek(pi: ExtensionAPI): PeekState {
-	const state: PeekState = { message: undefined, requestRender() {} };
+export function registerPin(pi: ExtensionAPI): PinState {
+	const state: PinState = { message: undefined, requestRender() {} };
 	const restore = (ctx: ExtensionContext) => {
 		state.message = pinnedMessage(ctx.sessionManager.getBranch());
 		state.requestRender();
@@ -161,11 +148,11 @@ export function registerPeek(pi: ExtensionAPI): PeekState {
 	pi.on("session_start", (_event, ctx) => restore(ctx));
 	pi.on("session_tree", (_event, ctx) => restore(ctx));
 	pi.on("session_shutdown", () => { state.requestRender = () => {}; });
-	pi.registerCommand("peek", {
-		description: "Browse previous messages and pin one beside the chat",
+	pi.registerCommand("pin", {
+		description: "Pin a previous message beside the chat",
 		handler: async (_args, ctx) => {
-			if (ctx.mode !== "tui") { ctx.ui.notify("/peek requires TUI mode.", "error"); return; }
-			await showPeek(ctx, state, message => {
+			if (ctx.mode !== "tui") { ctx.ui.notify("/pin requires TUI mode.", "error"); return; }
+			await showPinList(ctx, state, message => {
 				state.message = message;
 				pi.appendEntry(pinEntryType, { id: message?.id ?? null });
 				state.requestRender();
