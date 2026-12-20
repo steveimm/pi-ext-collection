@@ -17,11 +17,16 @@ class BackgroundHint implements Component {
 		const lines = this.body.render(width);
 		if (!this.enabled()) return lines;
 		let index = lines.length - 1;
-		while (index >= 0 && !/^Elapsed \d/.test(stripTerminalSequences(lines[index]!).trim())) index--;
+		// pi-better-ui draws tool output behind a │ bar that ends in ╰, so the timer may follow either.
+		while (index >= 0 && !/^(?:[│╰] )?Elapsed \d/.test(stripTerminalSequences(lines[index]!).trim())) index--;
 		if (index === -1) return lines;
 		const timer = lines[index]!.trimEnd();
-		const separator = visibleWidth(timer) + visibleWidth(this.hint) + 3 <= width ? " · " : "\n";
-		const annotated = new Text(`${timer}${separator}${this.hint}`, 0, 0).render(width);
+		if (visibleWidth(timer) + visibleWidth(this.hint) + 3 <= width) {
+			return [...lines.slice(0, index), ...new Text(`${timer} · ${this.hint}`, 0, 0).render(width), ...lines.slice(index + 1)];
+		}
+		// On its own line, the hint takes the timer's prefix, so a closing ╰ moves down to it.
+		const prefix = timer.slice(0, timer.indexOf("Elapsed"));
+		const annotated = new Text(`${timer.replace("╰", "│")}\n${prefix}${this.hint}`, 0, 0).render(width);
 		return [...lines.slice(0, index), ...annotated, ...lines.slice(index + 1)];
 	}
 

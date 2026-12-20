@@ -16,6 +16,24 @@ const backgroundKey = process.platform === "darwin" ? "option+b" : "alt+b";
 const hint = `${backgroundKey} send to background`;
 const hintPattern = hint.replace("+", "\\+");
 
+// Draws output behind a │ bar that ends in ╰, as pi-better-ui's tool rows do.
+function barred(original) {
+	return {
+		...original,
+		renderResult(result, options, theme, context) {
+			const inner = original.renderResult(result, options, theme, { ...context, lastComponent: context.lastComponent?.inner ?? context.lastComponent });
+			return {
+				inner,
+				render(width) {
+					const lines = inner.render(width - 2).filter(line => stripTerminalSequences(line).trim());
+					return lines.map((line, index) => `${index === lines.length - 1 ? "╰" : "│"} ${line}`);
+				},
+				invalidate: () => inner.invalidate(),
+			};
+		},
+	};
+}
+
 function setup(t) {
 	const cwd = mkdtempSync(join(tmpdir(), "pi-background-hint-"));
 	const manager = new BackgroundManager(join(cwd, "logs"));
@@ -34,8 +52,9 @@ function setup(t) {
 		rmSync(cwd, { recursive: true, force: true });
 	});
 
-	function row(id, name = "bash") {
-		const original = name === "bash" ? createBashToolDefinition(cwd) : codemodeRenderers;
+	function row(id, name = "bash", bar = false) {
+		const native = name === "bash" ? createBashToolDefinition(cwd) : codemodeRenderers;
+		const original = bar ? barred(native) : native;
 		const component = new ToolExecutionComponent(name, id, name === "bash" ? { command: "build" } : { code: "await tools.bash(...)" },
 			{}, { ...original, ...resolver(name, () => original) }, { requestRender() {} }, cwd);
 		rows.push(component);
@@ -86,6 +105,17 @@ test("the shortcut follows the latest foreground command through completion and 
 	manager.backgroundLatest();
 	assert(!firstRow.text().includes(hint));
 	assert(!secondRow.text().includes(hint));
+});
+
+test("the hint follows pi-better-ui's output bar and keeps its closing corner on the last line", t => {
+	const { row, start } = setup(t);
+	const view = row("bar", "bash", true);
+	start("bar");
+	assert.match(view.text(), new RegExp(`╰ Elapsed [\\d.]+s · ${hintPattern}`));
+	const narrow = view.text(32).split("\n").filter(line => line.trim());
+	assert.match(narrow.at(-1), new RegExp(`╰ ${hintPattern}`));
+	assert(narrow.some(line => /│ Elapsed [\d.]+s/.test(line)));
+	assert(!narrow.slice(0, -1).some(line => line.includes("╰")));
 });
 
 test("the hint wraps below elapsed time on narrow terminals without changing the native output", t => {

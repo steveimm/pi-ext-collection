@@ -1,5 +1,5 @@
 import { getSelectListTheme, type ExtensionContext, type Theme } from "@earendil-works/pi-coding-agent";
-import { Container, matchesKey, replaceControlCharacters, SelectList, stripTerminalSequences, Text, truncateToWidth } from "@earendil-works/pi-tui";
+import { Container, matchesKey, replaceControlCharacters, SelectList, stripTerminalSequences, Text, truncateToWidth, type Component } from "@earendil-works/pi-tui";
 import type { BackgroundEvent, BackgroundManager } from "./manager.js";
 
 const ARROWS: Record<string, string> = { up: "↑", down: "↓" };
@@ -7,6 +7,35 @@ const EVENT_ICONS: Record<string, ["success" | "error", string]> = {
 	completed: ["success", "✓"], matched: ["success", "✓"], failed: ["error", "✗"], check_failed: ["error", "✗"],
 };
 const plainText = (value: string) => stripTerminalSequences(value).split("\n").map(replaceControlCharacters).join("\n");
+
+const isBlank = (line: string) => stripTerminalSequences(line).trim() === "";
+
+/** Output lines behind a dim │ bar that ends in ╰, like pi-better-ui's tool rows. Blank lines at either end are dropped. */
+export class Barred implements Component {
+	private readonly inner: Component;
+	private readonly pad: number;
+	private readonly theme: Theme;
+
+	constructor(inner: Component, pad: number, theme: Theme) {
+		this.inner = inner;
+		this.pad = pad;
+		this.theme = theme;
+	}
+
+	render(width: number): string[] {
+		const lines = this.inner.render(Math.max(1, width - this.pad - 2));
+		let start = 0;
+		let end = lines.length;
+		while (start < end && isBlank(lines[start]!)) start++;
+		while (end > start && isBlank(lines[end - 1]!)) end--;
+		const indent = " ".repeat(this.pad);
+		return lines.slice(start, end).map((line, index) => `${indent}${this.theme.fg("dim", index === end - start - 1 ? "╰" : "│")} ${line}`);
+	}
+
+	invalidate(): void {
+		this.inner.invalidate();
+	}
+}
 
 /** One line per background update, like pi-subagent's results. Expanded, each shows its error or output. */
 export function renderUpdates(events: BackgroundEvent[], expanded: boolean, pad: number, theme: Theme): Container {
@@ -18,7 +47,7 @@ export function renderUpdates(events: BackgroundEvent[], expanded: boolean, pad:
 		const status = theme.fg("dim", `${event.event.replace("_", " ")}${exit}`);
 		box.addChild(new Text(`${theme.fg(color, glyph)} ${event.kind === "process" ? "Background process" : "Watcher"} ${theme.bold(name)} ${status}`, pad, 0));
 		const body = event.error ?? event.output.trimEnd();
-		if (expanded && body) box.addChild(new Text(theme.fg("toolOutput", plainText(body)), pad + 2, 0));
+		if (expanded && body) box.addChild(new Barred(new Text(theme.fg("toolOutput", plainText(body)), 0, 0), pad, theme));
 	}
 	return box;
 }
