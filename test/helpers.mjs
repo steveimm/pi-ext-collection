@@ -5,7 +5,7 @@ import { stripTerminalSequences } from "@earendil-works/pi-tui";
 export async function until(predicate, timeout = 10000) {
 	const deadline = Date.now() + timeout;
 	while (!(await predicate())) {
-		assert(Date.now() < deadline, "Timed out waiting for the background result.");
+		assert(Date.now() < deadline, "Timed out waiting for the condition.");
 		await sleep(25);
 	}
 }

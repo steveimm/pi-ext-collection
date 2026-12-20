@@ -7,13 +7,13 @@ MIN_PI_VERSION="1.10.0"
 SCOPE="@steveimm"
 NAMES=(pi-background pi-better-ui pi-change-dir pi-chat-template-kwargs pi-permissions pi-queue-message pi-subagent pi-web-search)
 SUMMARIES=(
-	"Background commands, checks, and reminders"
-	"Pinned messages, sticky prompts, timing"
-	"Change directory with /cd"
-	"Override chat_template_kwargs with /ctk"
-	"Yolo, manual, or auto tool approval"
-	"Toggle or force-send queued messages"
-	"Background subagents with a transcript switcher"
+	"Background commands, checks, and reminders with /bg"
+	"Pinned messages, sticky prompts, timing, tool rows"
+	"Directory changes with /cd"
+	"chat_template_kwargs overrides with /ctk"
+	"Yolo, manual, or auto tool approval with /permissions"
+	"Queued message toggle and force send"
+	"Background subagents with /agents"
 	"Web search and page reading"
 )
 SELECTED=()
@@ -41,12 +41,12 @@ version_at_least() {
 
 check_pi() {
 	local version
-	command -v pi >/dev/null 2>&1 || fail "pi is not installed. Install pi $MIN_PI_VERSION or later first: https://github.com/earendil-works/pi"
+	command -v pi >/dev/null 2>&1 || fail "Pi is not installed. Install Pi $MIN_PI_VERSION or later first: https://github.com/earendil-works/pi"
 	version=$(pi --version </dev/null 2>/dev/null | head -n 1) || true
 	version=${version##* }
-	[[ $version =~ ^[0-9]+\.[0-9]+ ]] || fail "Could not read the pi version from 'pi --version'."
-	version_at_least "$version" "$MIN_PI_VERSION" || fail "pi $version is installed, but these extensions need pi $MIN_PI_VERSION or later. Update pi, then run this script again."
-	printf 'Found pi %s.\n' "$version"
+	[[ $version =~ ^[0-9]+\.[0-9]+ ]] || fail "Could not read the Pi version from 'pi --version'."
+	version_at_least "$version" "$MIN_PI_VERSION" || fail "Pi $version is installed, but these extensions need Pi $MIN_PI_VERSION or later. Update Pi, then run this script again."
+	printf 'Found Pi %s.\n' "$version"
 }
 
 # Packages listed under "User packages:" in `pi list`, one per line without the npm: prefix.
@@ -77,7 +77,8 @@ choose() {
 	done
 	CURSOR=0
 
-	printf '\nChoose extensions to install. Up/Down: move, Space: toggle, a: toggle all, Enter: install, q: quit.\n\n'
+	# Key hints match the extensions' dialogs: bold keys, dim actions, joined with " · ".
+	printf '\nChoose extensions to install.\n\033[1m↑/↓\033[0;2m move\033[0m · \033[1mspace\033[0;2m toggle\033[0m · \033[1ma\033[0;2m toggle all\033[0m · \033[1menter\033[0;2m install\033[0m · \033[1mq\033[0;2m quit\033[0m\n\n'
 	printf '\033[?25l'
 	trap 'printf "\033[?25h"' EXIT
 	render
@@ -122,7 +123,7 @@ install_selected() {
 		return
 	fi
 	if [[ -n $failed ]]; then fail "Could not install:$failed"; fi
-	printf '\nDone. Start a new pi session, or run /reload in an open one, to load the extensions.\n'
+	printf '\nDone. Start a new Pi session, or run /reload in an open one, to load the extensions.\n'
 }
 
 main() {
