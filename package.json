@@ -17,8 +17,8 @@
   },
   "homepage": "https://github.com/steveimm/pi-ext-collection#readme",
   "devDependencies": {
-    "@types/node": "^24.19.2",
-    "typescript": "^7.0.2",
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2",
     "yaml": "2.9.0"
   },
   "private": true,
