@@ -1,16 +1,7 @@
 {
   "name": "@steveimm/pi-better-ui",
   "version": "0.2.1",
-  "description": "Message pinning, sticky prompts, response timing, and an input box status for Pi",
-  "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.10.0",
-    "@earendil-works/pi-tui": "1.10.0"
-  },
-  "scripts": {
-    "check": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs",
-    "test:terminal": "node test/terminal.mjs"
-  },
+  "description": "Pin messages, keep prompts visible while scrolling, show response timing, draw compact tool rows, and show extension status in the input box",
   "keywords": [
     "pi-package"
   ],
@@ -25,8 +16,10 @@
   "bugs": {
     "url": "https://github.com/steveimm/pi-ext-collection/issues"
   },
-  "publishConfig": {
-    "access": "public"
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "test:terminal": "node test/terminal.mjs"
   },
   "pi": {
     "extensions": [
@@ -38,11 +31,16 @@
     "README.md",
     "LICENSE"
   ],
-  "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.10.0",
-    "@earendil-works/pi-tui": ">=1.10.0"
+  "publishConfig": {
+    "access": "public"
   },
-  "engines": {
-    "node": ">=22.19.0"
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-tui": "1.10.0"
   }
 }

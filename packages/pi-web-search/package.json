@@ -1,11 +1,7 @@
 {
   "name": "@steveimm/pi-web-search",
   "version": "0.1.1",
-  "description": "Web search and readable page fetching for Pi",
-  "scripts": {
-    "check": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
-  },
+  "description": "Search with Exa and read web pages with cached chunks and text lookup",
   "keywords": [
     "pi-package"
   ],
@@ -20,8 +16,9 @@
   "bugs": {
     "url": "https://github.com/steveimm/pi-ext-collection/issues"
   },
-  "publishConfig": {
-    "access": "public"
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
   },
   "pi": {
     "extensions": [
@@ -33,12 +30,12 @@
     "README.md",
     "LICENSE"
   ],
-  "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.10.0",
-    "typebox": "*"
+  "publishConfig": {
+    "access": "public"
   },
-  "engines": {
-    "node": ">=22.19.0"
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

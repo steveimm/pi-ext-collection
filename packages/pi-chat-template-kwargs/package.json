@@ -1,46 +1,45 @@
 {
   "name": "@steveimm/pi-chat-template-kwargs",
   "version": "0.2.1",
-  "description": "Pi extension: override chat_template_kwargs on the fly via /ctk",
-  "scripts": {
-    "check": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/steveimm/pi-ext-collection.git",
-    "directory": "packages/pi-chat-template-kwargs"
-  },
+  "description": "Override chat_template_kwargs during a session with /ctk",
   "keywords": [
     "pi-package"
   ],
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/steveimm/pi-ext-collection.git",
+    "directory": "packages/pi-chat-template-kwargs"
+  },
+  "homepage": "https://github.com/steveimm/pi-ext-collection/tree/main/packages/pi-chat-template-kwargs#readme",
   "bugs": {
     "url": "https://github.com/steveimm/pi-ext-collection/issues"
   },
-  "homepage": "https://github.com/steveimm/pi-ext-collection/tree/main/packages/pi-chat-template-kwargs#readme",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
   "pi": {
     "extensions": [
       "./index.ts"
     ]
   },
-  "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.10.0",
-    "@earendil-works/pi-tui": "1.10.0"
+  "files": [
+    "*.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*",
     "@earendil-works/pi-tui": "*"
   },
-  "publishConfig": {
-    "access": "public"
-  },
-  "files": [
-    "index.ts",
-    "selector.ts",
-    "kwargs.ts",
-    "README.md",
-    "LICENSE"
-  ]
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-tui": "1.10.0",
+    "jiti": "2.7.0"
+  }
 }

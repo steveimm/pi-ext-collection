@@ -1,12 +1,7 @@
 {
   "name": "@steveimm/pi-change-dir",
   "version": "0.2.1",
-  "description": "Change Pi working directory with /cd while continuing the current session",
-  "scripts": {
-    "check": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs",
-    "test:terminal": "node test/terminal.mjs"
-  },
+  "description": "Change the working directory with /cd and continue the current session",
   "keywords": [
     "pi-package"
   ],
@@ -21,14 +16,10 @@
   "bugs": {
     "url": "https://github.com/steveimm/pi-ext-collection/issues"
   },
-  "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*"
-  },
-  "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.10.0"
-  },
-  "publishConfig": {
-    "access": "public"
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "test:terminal": "node test/terminal.mjs"
   },
   "pi": {
     "extensions": [
@@ -36,9 +27,17 @@
     ]
   },
   "files": [
-    "index.ts",
+    "*.ts",
     "README.md",
-    "LICENSE",
-    "completions.ts"
-  ]
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0"
+  }
 }

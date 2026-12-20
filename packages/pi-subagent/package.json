@@ -1,10 +1,7 @@
 {
   "name": "@steveimm/pi-subagent",
   "version": "0.1.0",
-  "description": "Background subagents with their own sessions and a transcript switcher for Pi",
-  "scripts": {
-    "check": "tsc --noEmit"
-  },
+  "description": "Hand tasks to background subagents and switch between their transcripts",
   "keywords": [
     "pi-package"
   ],
@@ -19,13 +16,8 @@
   "bugs": {
     "url": "https://github.com/steveimm/pi-ext-collection/issues"
   },
-  "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*",
-    "@earendil-works/pi-tui": "*",
-    "typebox": "*"
-  },
-  "publishConfig": {
-    "access": "public"
+  "scripts": {
+    "check": "tsc --noEmit"
   },
   "pi": {
     "extensions": [
@@ -37,6 +29,14 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.10.0",
     "@earendil-works/pi-tui": "1.10.0",
