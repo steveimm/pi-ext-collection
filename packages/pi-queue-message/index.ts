@@ -23,6 +23,9 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
+		cleanup?.();
+		cleanup = undefined;
+		forceSend = undefined;
 		const prototype = InteractiveMode.prototype as unknown as Pick<PendingDisplay, "updatePendingMessagesDisplay">;
 		const original = prototype.updatePendingMessagesDisplay;
 		if (typeof original !== "function") {
