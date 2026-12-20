@@ -1,5 +1,7 @@
 import { AssistantMessageComponent, UserMessageComponent, type ExtensionAPI, type Theme } from "@earendil-works/pi-coding-agent";
-import { isViewportTUI, Markdown, stripTerminalSequences, truncateToWidth, visibleWidth, VStack, type Component, type ScrollView, type TUI } from "@earendil-works/pi-tui";
+import {
+	isViewportTUI, Markdown, stripTerminalSequences, truncateToWidth, visibleWidth, VStack, type Component, type ScrollView, type TUI,
+} from "@earendil-works/pi-tui";
 
 export type PromptRange = { start: number; end: number; text: string };
 type ResponsePosition = { start: number; component: Component };
@@ -167,6 +169,9 @@ export function registerStickyPrompt(pi: ExtensionAPI, wrapChat?: (tui: TUI, cha
 	});
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
+		cleanup?.();
+		cleanup = undefined;
+		navigate = undefined;
 		ctx.ui.setWidget("pi-better-ui/viewport", (tui) => {
 			let attached: { root: Component; jumpResponse(direction: -1 | 1): void; dispose(): void } | undefined;
 			const dispose = () => { attached?.dispose(); attached = undefined; };

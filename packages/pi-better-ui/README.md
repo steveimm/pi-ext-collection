@@ -22,7 +22,7 @@ The list opens on the pinned message, if there is one.
 | **Page Up**/**Page Down** | Move through the list by a page. |
 | **p** | Pin the selected message. |
 | **x** | Unpin the selected message when it is the pinned one. |
-| **Esc** | Close the list. |
+| **Esc**/**Ctrl+C** | Close the list. |
 
 The list stays open after **p** and **x**.
 Its hints show `x unpin` on the pinned message and `p pin` on the others.

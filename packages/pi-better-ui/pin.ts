@@ -1,5 +1,10 @@
-import { getMarkdownTheme, getSelectListTheme, type ExtensionAPI, type ExtensionContext, type SessionEntry, type Theme } from "@earendil-works/pi-coding-agent";
-import { HStack, isViewportTUI, Markdown, matchesKey, ScrollView, SelectList, stripTerminalSequences, Text, truncateToWidth, VStack, type Component, type TUI } from "@earendil-works/pi-tui";
+import {
+	getMarkdownTheme, getSelectListTheme, type ExtensionAPI, type ExtensionContext, type SessionEntry, type Theme,
+} from "@earendil-works/pi-coding-agent";
+import {
+	HStack, isViewportTUI, Markdown, matchesKey, ScrollView, SelectList,
+	stripTerminalSequences, Text, truncateToWidth, VStack, type Component, type TUI,
+} from "@earendil-works/pi-tui";
 import type { LAYOUT_NODE as PiTuiLayoutNode } from "@earendil-works/pi-tui/dist/layout-node.js";
 
 // pi-tui keeps its layout key out of the package entry, and Pi only maps entry imports for installed extensions.

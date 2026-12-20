@@ -1,5 +1,7 @@
 import { keyHint, type ExtensionAPI, type Theme, type ToolRenderers } from "@earendil-works/pi-coding-agent";
-import { Box, Container, replaceControlCharacters, stripTerminalSequences, Text, visibleWidth, type Component } from "@earendil-works/pi-tui";
+import {
+	Box, Container, replaceControlCharacters, stripTerminalSequences, Text, visibleWidth, type Component,
+} from "@earendil-works/pi-tui";
 
 type RenderCall = NonNullable<ToolRenderers["renderCall"]>;
 type RenderResult = NonNullable<ToolRenderers["renderResult"]>;
@@ -58,6 +60,8 @@ function tintChanges(name: string, lines: string[], width: number, theme: Theme)
 	const open = (paint: (text: string) => string) => paint("\0").split("\0")[0]!;
 	const added = open(text => theme.fg("toolDiffAdded", text));
 	const removed = open(text => theme.fg("toolDiffRemoved", text));
+	// A theme without colors returns plain text, so there is no prefix to match.
+	if (!added || !removed) return lines;
 	return lines.map(line => {
 		const color = name === "write" ? (/^\.\.\. \(\d+ more lines/.test(stripTerminalSequences(line)) ? undefined : "toolSuccessBg")
 			: line.startsWith(added) ? "toolSuccessBg" : line.startsWith(removed) ? "toolErrorBg" : undefined;
