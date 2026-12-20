@@ -283,7 +283,8 @@ export class SubagentUi {
 	}
 
 	tool(agent: Subagent, name: string, id: string, args: unknown): ToolExecutionComponent {
-		const definition = agent.session?.getToolDefinition(name) ?? this.builtinDefinition(name);
+		const base = () => agent.session?.getToolDefinition(name) ?? this.manager.renderers?.definition(name) ?? this.builtinDefinition(name);
+		const definition = (this.manager.renderers?.resolve(name, base) ?? base()) as AnyTool | undefined;
 		const component = new ToolExecutionComponent(name, id, args, { showImages: false, outputPad: this.outputPad() }, definition, this.tui!, this.ctx.cwd);
 		component.setExpanded(this.toolsExpanded());
 		return component;
@@ -314,6 +315,12 @@ export class SubagentUi {
 			this.chat = { document, main, view: new SubagentChat(this, agent) };
 			document.children[document.children.length - 1] = this.chat.view;
 		}
+		// Rows drawn before the extensions' renderers load are rebuilt once they are ready.
+		if (!this.manager.renderers) void this.manager.loadRenderers().then(() => {
+			if (!this.chat) return;
+			this.chat.view.show(this.chat.view.agent);
+			this.refresh();
+		});
 		this.refresh();
 		this.tui?.requestRender(true);
 	}

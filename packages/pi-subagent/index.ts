@@ -148,6 +148,7 @@ The subagent starts with no knowledge of this conversation, so the task must con
 
 			const index = await pickSubagent(ctx, labels);
 			if (index === undefined) return;
+			await manager.loadRenderers();
 			const info = saved[index - live.length];
 			if (!info) return ui.open(live[index]);
 			const messages = SessionManager.open(info.path).buildSessionContext().messages;

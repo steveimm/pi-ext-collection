@@ -4,10 +4,15 @@ import {
 	createAgentSession, createCodemodeExtension, createMcpExtension, createToolSearchExtension, DefaultResourceLoader, getAgentDir,
 	SessionManager, SettingsManager,
 	type AgentSession, type AgentSessionEvent, type ExtensionAPI, type ExtensionContext, type ExtensionUIContext, type InlineExtension,
-	type ModelRuntime, type SessionEntry,
+	type ModelRuntime, type SessionEntry, type ToolDefinition, type ToolRenderers,
 } from "@earendil-works/pi-coding-agent";
 
 export type Status = "queued" | "running" | "completed" | "failed" | "stopped";
+/** Tool renderers and definitions from the user's extensions, such as pi-better-ui's tool rows. */
+export type Renderers = {
+	resolve(name: string, base: () => ToolRenderers | undefined): ToolRenderers | undefined;
+	definition(name: string): ToolDefinition | undefined;
+};
 export type Message = AgentSession["messages"][number];
 
 export type ToolPartial = { content: { type: string; text?: string }[]; details?: unknown };
@@ -111,6 +116,8 @@ function childUi(ui: ExtensionUIContext, title: string): ExtensionUIContext {
 
 export class SubagentManager {
 	readonly agents = new Map<string, Subagent>();
+	renderers: Renderers | undefined;
+	private renderersLoad: Promise<void> | undefined;
 	private disposed = false;
 
 	constructor(
@@ -131,9 +138,26 @@ export class SubagentManager {
 		if (!this.ctx.model) throw new Error("Select a model before starting a subagent.");
 		const agent: Subagent = { id: randomUUID(), title, task, status: "queued", controller: new AbortController() };
 		this.agents.set(agent.id, agent);
+		void this.loadRenderers();
 		this.pump();
 		this.onChange();
 		return agent;
+	}
+
+	/** Loads the user's extensions once, without a session, so transcripts draw tool calls like the main chat. */
+	loadRenderers(): Promise<void> {
+		return this.renderersLoad ??= this.loadResources().then(loader => {
+			const extensions = loader.getExtensions().extensions;
+			const resolvers = extensions.flatMap(ext => ext.toolRenderers ?? []);
+			this.renderers = {
+				// Same order as Pi's own lookup: each resolver can wrap what the later ones and the tool return.
+				resolve: (name, base) => {
+					const step = (index: number): ToolRenderers | undefined => index < resolvers.length ? resolvers[index]!(name, () => step(index + 1)) : base();
+					return step(0);
+				},
+				definition: name => extensions.find(ext => ext.tools.has(name))?.tools.get(name)?.definition,
+			};
+		}, () => undefined);
 	}
 
 	stop(id: string, byAgent: boolean): Subagent {
@@ -211,6 +235,20 @@ export class SubagentManager {
 		this.onChange();
 	}
 
+	private settings(): SettingsManager {
+		return SettingsManager.create(this.ctx.cwd, getAgentDir(), { projectTrusted: this.ctx.isProjectTrusted() });
+	}
+
+	/** The user's extensions and other resources, except this extension. */
+	private async loadResources(settingsManager = this.settings()): Promise<DefaultResourceLoader> {
+		const resourceLoader = new DefaultResourceLoader({
+			cwd: this.ctx.cwd, agentDir: getAgentDir(), settingsManager, extensionFactories: BUILTIN_EXTENSIONS,
+			extensionsOverride: base => ({ ...base, extensions: base.extensions.filter(ext => dirname(ext.resolvedPath) !== this.selfDirectory) }),
+		});
+		await resourceLoader.reload();
+		return resourceLoader;
+	}
+
 	private async createSession(agent: Subagent): Promise<AgentSession> {
 		const { ctx, pi } = this;
 		const cwd = ctx.cwd;
@@ -222,12 +260,8 @@ export class SubagentManager {
 			: SessionManager.inMemory(cwd, { id: agent.id });
 		sessionManager.appendSessionInfo(agent.title);
 
-		const settingsManager = SettingsManager.create(cwd, agentDir, { projectTrusted: ctx.isProjectTrusted() });
-		const resourceLoader = new DefaultResourceLoader({
-			cwd, agentDir, settingsManager, extensionFactories: BUILTIN_EXTENSIONS,
-			extensionsOverride: base => ({ ...base, extensions: base.extensions.filter(ext => dirname(ext.resolvedPath) !== this.selfDirectory) }),
-		});
-		await resourceLoader.reload();
+		const settingsManager = this.settings();
+		const resourceLoader = await this.loadResources(settingsManager);
 
 		registry.set(agent.id, { title: agent.title, parentBranch: () => ctx.sessionManager.getBranch() });
 		// Sharing the parent's runtime gives the child the same providers, including ones registered at runtime.
