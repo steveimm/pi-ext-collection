@@ -4,10 +4,10 @@ import { ExaSearch } from "./exa.js";
 import { PageStore } from "./pages.js";
 import { cleanText, validateSearch, WebError, type SearchProvider } from "./search.js";
 
-const errorSchema = Type.Object({ error: Type.Object({ code: Type.String(), message: Type.String() }) });
+const ERROR_SCHEMA = Type.Object({ error: Type.Object({ code: Type.String(), message: Type.String() }) });
 const domains = (description: string) => Type.Array(Type.String({ minLength: 1, maxLength: 253 }), { minItems: 1, maxItems: 10, uniqueItems: true, description });
 const date = (description: string) => Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$", description });
-const pageFields = {
+const PAGE_FIELDS = {
 	url: Type.String(), title: Type.String(), fetched_at: Type.String(), total_chars: Type.Integer(),
 	next_offset: Type.Union([Type.Integer(), Type.Null()]),
 };
@@ -58,7 +58,7 @@ Use web_fetch to read a result before relying on details beyond its excerpt. Dom
 			provider: Type.String(),
 			results: Type.Array(Type.Object({ title: Type.String(), url: Type.String(), snippet: Type.String(), published_at: Type.Optional(Type.String()) })),
 			warnings: Type.Optional(Type.Array(Type.String())),
-		}), errorSchema]),
+		}), ERROR_SCHEMA]),
 		executionMode: "parallel",
 		async execute(_callId, params, signal) {
 			return execute(signal, async active => {
@@ -85,9 +85,12 @@ Pages are cached for 15 minutes. Set refresh to fetch the page again. Failures r
 			refresh: Type.Optional(Type.Boolean({ description: "Download again instead of using the cached page." })),
 		}, { additionalProperties: false }),
 		outputSchema: Type.Union([
-			Type.Object({ ...pageFields, offset: Type.Integer(), content: Type.String() }),
-			Type.Object({ ...pageFields, find: Type.String(), matches: Type.Array(Type.Object({ offset: Type.Integer(), content: Type.String() })) }),
-			errorSchema,
+			Type.Object({ ...PAGE_FIELDS, offset: Type.Integer(), content: Type.String() }),
+			Type.Object({
+				...PAGE_FIELDS, find: Type.String(),
+				matches: Type.Array(Type.Object({ offset: Type.Integer(), content: Type.String() })),
+			}),
+			ERROR_SCHEMA,
 		]),
 		executionMode: "parallel",
 		async execute(_callId, params, signal) {

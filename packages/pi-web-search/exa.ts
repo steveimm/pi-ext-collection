@@ -1,7 +1,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
-import { abortable, boundedText, cleanText, VERSION, WebError, type SearchOptions, type SearchProvider, type SearchResponse } from "./search.js";
+import {
+	abortable, boundedText, cleanText, VERSION, WebError, type SearchOptions, type SearchProvider, type SearchResponse,
+} from "./search.js";
 
 function record(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
