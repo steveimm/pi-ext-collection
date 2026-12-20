@@ -55,7 +55,7 @@ async function run(mode) {
 	async function choose(index, label) {
 		keys("-l", "/permissions");
 		keys("Enter");
-		await wait(() => screen().includes("Auto mode classifier: session model"), "permissions menu");
+		await wait(() => screen().includes("Auto mode classifier: Session model"), "permissions menu");
 		for (let i = 0; i < index; i++) keys("Down");
 		keys("Enter");
 		await wait(() => new RegExp(`─ ${label} ─\\s*$`, "m").test(screen()), `${label} in the input box`);

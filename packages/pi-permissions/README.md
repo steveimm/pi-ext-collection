@@ -5,18 +5,11 @@ Choose a mode with `/permissions`.
 
 ## Install
 
-After publication:
-
 ```bash
 pi install npm:@steveimm/pi-permissions
 ```
 
-For local development, run from the repository root:
-
-```bash
-npm ci
-pi -e ./packages/pi-permissions
-```
+Requires Pi 1.10.0 or later.
 
 ## Modes
 
@@ -56,11 +49,18 @@ Unlike Qwen Code, which rejects a flagged call and lets the agent continue, this
 
 ## Development
 
+From the repository root:
+
 ```bash
 npm run check --workspace=packages/pi-permissions
 npm test --workspace=packages/pi-permissions
 npm run test:terminal --workspace=packages/pi-permissions
+pi -e ./packages/pi-permissions
 ```
 
 Terminal tests require tmux and use a local fixture provider.
 They check each mode, read-only tools, approval prompts, rejection, classifier verdicts and failures, and the mode label in pi-better-ui's input box, in fullscreen and regular modes.
+
+## License
+
+MIT

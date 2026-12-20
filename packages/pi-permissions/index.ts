@@ -74,7 +74,7 @@ export default function (pi: ExtensionAPI) {
 		description: "Choose yolo, manual, or auto approval for tool calls",
 		handler: async (_args, ctx) => {
 			if (!ctx.hasUI) return;
-			const current = settings.classifier ? `${settings.classifier.provider}/${settings.classifier.id}` : "session model";
+			const current = settings.classifier ? `${settings.classifier.provider}/${settings.classifier.id}` : "Session model";
 			const options = (Object.keys(MODES) as Mode[]).map(mode => `${mode}: ${MODES[mode]}${mode === settings.mode ? " (current)" : ""}`);
 			const choice = await ctx.ui.select("Permissions", [...options, `Auto mode classifier: ${current}`]);
 			if (!choice) return;
