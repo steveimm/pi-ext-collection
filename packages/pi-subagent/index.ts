@@ -4,7 +4,7 @@ import { getMarkdownTheme, SessionManager, truncateHead, type ExtensionAPI } fro
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { statusOf, SubagentManager, type Status, type Subagent } from "./manager.js";
-import { describe, formatElapsed, icon, pickSubagent, SubagentUi } from "./ui.js";
+import { Barred, describe, formatElapsed, icon, pickSubagent, SubagentUi } from "./ui.js";
 
 type Result = { id: string; title: string; status: Status; durationMs?: number; answer: string };
 type Details = { results: Result[] };
@@ -80,7 +80,7 @@ export default function (pi: ExtensionAPI) {
 			const duration = result.durationMs === undefined ? "" : ` · ${formatElapsed(result.durationMs)}`;
 			const status = theme.fg("dim", `${result.status}${duration}`);
 			box.addChild(new Text(`${icon(theme, result.status)} Subagent ${theme.bold(result.title)} ${status}`, options.outputPad, 0));
-			if (options.expanded) box.addChild(new Markdown(result.answer, options.outputPad + 2, 0, getMarkdownTheme()));
+			if (options.expanded) box.addChild(new Barred(new Markdown(result.answer, 0, 0, getMarkdownTheme()), options.outputPad, theme));
 		}
 		return box;
 	});
@@ -116,7 +116,7 @@ The subagent starts with no knowledge of this conversation, so the task must con
 		renderResult(result, options, theme, context) {
 			if (!context.isError && !options.expanded) return new Container();
 			const text = result.content.flatMap(part => part.type === "text" ? [part.text] : []).join("\n");
-			return new Text(theme.fg(context.isError ? "error" : "toolOutput", text), context.outputPad + 2, 0);
+			return new Barred(new Text(theme.fg(context.isError ? "error" : "toolOutput", text), 0, 0), context.outputPad, theme);
 		},
 		async execute(_callId, params) {
 			if (!manager) throw new Error("No session is active.");

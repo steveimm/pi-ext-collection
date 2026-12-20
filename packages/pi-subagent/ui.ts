@@ -4,7 +4,7 @@ import {
 	ToolExecutionComponent, UserMessageComponent,
 	type ExtensionAPI, type ExtensionContext, type Theme, type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { Container, matchesKey, SelectList, Spacer, Text, truncateToWidth, type Component, type TUI } from "@earendil-works/pi-tui";
+import { Container, matchesKey, SelectList, Spacer, stripTerminalSequences, Text, truncateToWidth, type Component, type TUI } from "@earendil-works/pi-tui";
 import { messagesOf, type Message, type Status, type Subagent, type SubagentManager, type ToolPartial } from "./manager.js";
 
 type AnyTool = ToolDefinition<any, any, any>;
@@ -49,6 +49,27 @@ export function describe(agent: Subagent): string {
 }
 
 export const icon = (theme: Theme, status: Status) => theme.fg(...ICONS[status]);
+
+const isBlank = (line: string) => stripTerminalSequences(line).trim() === "";
+
+/** Output lines behind a dim │ bar that ends in ╰, like pi-better-ui's tool rows. Blank lines at either end are dropped. */
+export class Barred implements Component {
+	constructor(private readonly inner: Component, private readonly pad: number, private readonly theme: Theme) {}
+
+	render(width: number): string[] {
+		const lines = this.inner.render(Math.max(1, width - this.pad - 2));
+		let start = 0;
+		let end = lines.length;
+		while (start < end && isBlank(lines[start]!)) start++;
+		while (end > start && isBlank(lines[end - 1]!)) end--;
+		const indent = " ".repeat(this.pad);
+		return lines.slice(start, end).map((line, index) => `${indent}${this.theme.fg("dim", index === end - start - 1 ? "╰" : "│")} ${line}`);
+	}
+
+	invalidate(): void {
+		this.inner.invalidate();
+	}
+}
 
 const hint = (theme: Theme, key: string, action: string) => theme.style(key, { fg: "text", bold: true }) + theme.fg("dim", ` ${action}`);
 
