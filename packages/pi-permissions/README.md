@@ -42,6 +42,9 @@ It receives:
 - Your messages and earlier tool calls from the last 40 messages. Assistant text and tool output are left out, so instructions planted in files, web pages, or command output cannot talk the classifier into allowing a call.
 - The pending tool call.
 
+For a call made by a [pi-subagent](../pi-subagent/README.md) subagent, the classifier also gets your messages and tool calls from the main session.
+The subagent's task appears as `Main agent task:`, and the rules say it does not authorize anything your own messages do not ask for.
+
 The request uses the `low` thinking level, or the nearest level the model supports.
 For OpenAI-compatible chat completion models, it also carries a JSON schema (`response_format`), so servers such as vLLM and OpenAI return a well-formed verdict.
 If the server rejects the schema, the request is sent again without it.
