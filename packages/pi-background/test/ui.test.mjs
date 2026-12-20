@@ -63,7 +63,7 @@ test("Enter opens process and watcher details, and esc returns to the selected l
 		async exec() { throw new Error("A reminder must not run a command."); },
 	});
 	const ui = open(t, manager);
-	assertKeyHints(ui.lines().find(line => stripTerminalSequences(line).includes("esc close")), ["up/down", "enter", "x", "esc"]);
+	assertKeyHints(ui.lines().find(line => stripTerminalSequences(line).includes("esc close")), ["↑/↓", "enter", "x", "esc"]);
 	ui.press("\r");
 	assert.match(ui.text(), /Status: running/);
 	assert.match(ui.text(), /Command: run-the-build/);

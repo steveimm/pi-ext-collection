@@ -2,6 +2,8 @@ import { getSelectListTheme, type ExtensionContext } from "@earendil-works/pi-co
 import { matchesKey, replaceControlCharacters, SelectList, stripTerminalSequences, Text } from "@earendil-works/pi-tui";
 import type { BackgroundManager } from "./manager.js";
 
+const ARROWS: Record<string, string> = { up: "↑", down: "↓" };
+
 export function activeTasks(manager: BackgroundManager) {
 	return [
 		...manager.listProcesses().filter(job => job.status === "running").map(job => ({ ...job, kind: "process" as const })),
@@ -103,13 +105,14 @@ export async function showBackgroundTasks(manager: BackgroundManager, ctx: Exten
 			};
 			const actions = [];
 			if (!busy && (detail || tasks.length)) {
-				const navigation = `${keys.getKeys("tui.select.up").join("/")}/${keys.getKeys("tui.select.down").join("/")}`;
+				const arrows = (action: "tui.select.up" | "tui.select.down") => keys.getKeys(action).map(key => ARROWS[key] ?? key);
+				const navigation = [...arrows("tui.select.up"), ...arrows("tui.select.down")].join("/");
 				actions.push(keyHint(navigation, detail ? "scroll" : "select"));
 				if (!detail) actions.push(keyHint(keys.getKeys("tui.select.confirm").join("/"), "details"));
 				if (!detail || tasks.some(task => task.id === detail?.id)) actions.push(keyHint("x", "kill selected task"));
 			}
 			actions.push(keyHint("esc", detail ? "back" : "close"));
-			hint.setText(actions.join(theme.fg("dim", " | ")));
+			hint.setText(actions.join(" · "));
 			feedback.setText(message);
 			tui.requestRender();
 		}
