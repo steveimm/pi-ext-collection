@@ -71,7 +71,7 @@ Use web_fetch to read a result before relying on details beyond its excerpt. Dom
 
 	pi.registerTool({
 		name: "web_fetch",
-		label: "Fetch web page",
+		label: "Web fetch",
 		description: `Read a public web page as Markdown or plain text. Preserves links, code, and tables without generating a summary. Does not execute JavaScript.
 Read long pages in chunks by passing next_offset as offset on the next call with the same URL. Offsets count characters from zero, not bytes or lines.
 With find, return up to 10 matching passages from a case-insensitive literal text search. Each passage has an offset for reading more context. Keep find when continuing through matches with next_offset. Null next_offset means there is no more content or no more matches.

@@ -1,21 +1,14 @@
-# pi-web-search
+# @steveimm/pi-web-search
 
-Web search and readable page fetching for Pi.
-Requires Pi 1.10.0 or later and Node.js 22.19 or later.
+A [Pi](https://github.com/earendil-works/pi) extension that adds web search and readable page fetching tools.
 
-## Setup
-
-Try the local package from this repository:
-
-```bash
-pi --no-extensions -e ./packages/pi-web-search
-```
-
-After publishing, install it with:
+## Install
 
 ```bash
 pi install npm:@steveimm/pi-web-search
 ```
+
+Requires Pi 1.10.0 or later.
 
 Search uses [Exa's hosted MCP service](https://exa.ai/docs/get-started/exa-mcp), which supports keyless searches subject to its free rate limit.
 To use your own Exa account, set `EXA_API_KEY` before starting Pi:
@@ -103,9 +96,9 @@ Downloads are limited to 5 MiB, extracted text to 2 million characters, and redi
 JavaScript execution, browser login, binary downloads, and PDF extraction are outside this tool's scope.
 Browser tools can be configured separately through MCP.
 
-## Code mode and errors
+## Codemode and errors
 
-Both tools return structured objects to Pi's code mode.
+Both tools return structured objects to Pi's codemode.
 They support concurrent calls and cancellation.
 Failures return `{ error: { code, message } }` and mark the tool result as an error.
 An empty search result or empty match list is a successful response.
@@ -120,15 +113,22 @@ text(pages);
 
 ## Development
 
+From the repository root:
+
 ```bash
 npm run check --workspace=packages/pi-web-search
 npm test --workspace=packages/pi-web-search
+pi -e ./packages/pi-web-search
 ```
 
-The tests use fixture responses and Pi's SDK, including actual code-mode execution.
+The tests use fixture responses and Pi's SDK, including actual codemode execution.
 They do not require Exa credentials or call a model.
 
 `SearchProvider` in `search.ts` defines the provider-independent request and result types.
 `exa.ts` handles Exa's transport and response format.
 To add another provider, implement that interface and select it in `index.ts`.
 Page extraction and caching do not depend on the search provider.
+
+## License
+
+MIT

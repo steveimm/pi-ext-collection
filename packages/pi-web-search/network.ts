@@ -2,7 +2,7 @@ import { lookup } from "node:dns";
 import type { LookupFunction } from "node:net";
 import ipaddr from "ipaddr.js";
 import { Agent, fetch, type Response } from "undici";
-import { WebError } from "./search.js";
+import { VERSION, WebError } from "./search.js";
 
 function publicAddress(address: string): boolean {
 	return ipaddr.isValid(address) && ipaddr.process(address).range() === "unicast";
@@ -68,7 +68,7 @@ export class PageDownloader {
 					dispatcher: this.agent,
 					redirect: "manual",
 					signal,
-					headers: { "user-agent": "pi-web-search/0.1.0", accept: "text/markdown, text/html;q=0.9, text/plain;q=0.8, application/json;q=0.7, application/xml;q=0.6" },
+					headers: { "user-agent": `pi-web-search/${VERSION}`, accept: "text/markdown, text/html;q=0.9, text/plain;q=0.8, application/json;q=0.7, application/xml;q=0.6" },
 				});
 				if ([301, 302, 303, 307, 308].includes(response.status)) {
 					await response.body?.cancel();

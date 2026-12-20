@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
-import { abortable, boundedText, cleanText, WebError, type SearchOptions, type SearchProvider, type SearchResponse } from "./search.js";
+import { abortable, boundedText, cleanText, VERSION, WebError, type SearchOptions, type SearchProvider, type SearchResponse } from "./search.js";
 
 function record(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -17,7 +17,7 @@ export class ExaSearch implements SearchProvider {
 	private connect(): Promise<Client> {
 		if (this.connection) return this.connection;
 		this.lifetime.signal.throwIfAborted();
-		const client = new Client({ name: "pi-web-search", version: "0.1.0" });
+		const client = new Client({ name: "pi-web-search", version: VERSION });
 		this.client = client;
 		const transport = new StreamableHTTPClientTransport(new URL("https://mcp.exa.ai/mcp?tools=web_search_advanced_exa"), {
 			requestInit: { headers: this.apiKey ? { "x-api-key": this.apiKey } : {}, redirect: "error" },
@@ -62,7 +62,7 @@ export class ExaSearch implements SearchProvider {
 			}
 			if (error instanceof McpError && error.code === ErrorCode.RequestTimeout) throw new WebError("timeout", "Exa search timed out.");
 			if (error instanceof StreamableHTTPError) {
-				if (error.code === 429) throw new WebError("rate_limited", "Exa rate limit reached. Try again later or configure EXA_API_KEY.");
+				if (error.code === 429) throw new WebError("rate_limited", "Exa rate limit reached. Set EXA_API_KEY or try again later.");
 				if (error.code === 401 || error.code === 403) throw new WebError("authentication", "Exa rejected authentication. Check EXA_API_KEY.");
 			}
 			const message = error instanceof Error ? error.message : String(error);

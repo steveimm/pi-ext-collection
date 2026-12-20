@@ -1,3 +1,8 @@
+import { readFileSync } from "node:fs";
+
+/** The package version, sent as the Exa client version and in the page user agent. */
+export const VERSION: string = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
+
 export interface SearchOptions {
 	query: string;
 	count?: number;
