@@ -135,6 +135,8 @@ Notes are kept in memory, so rows redrawn after a resume or `/reload` show only 
 Built-in tools keep Pi's wording and output.
 Tools without their own call line show every argument, one per line when expanded with **Ctrl+O**.
 Codemode shows its script and nested calls behind the same bar.
+Edit's diff shows added lines on a green background and removed lines on a red one, and write's content shows as added lines.
+The backgrounds need a terminal with true color, as Pi's own tool backgrounds do.
 Tools from other extensions that draw their own call line keep their own look.
 
 Other extensions add a note to a tool call's status line by emitting on Pi's event bus:
