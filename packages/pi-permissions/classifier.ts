@@ -132,8 +132,11 @@ function buildTranscript(entries: readonly SessionEntry[], pendingId: string, us
 	return lines.join("\n\n");
 }
 
+/** Why the user must decide: the classifier flagged the call, or it could not classify it. */
+export type Verdict = { flagged: boolean; note: string };
+
 /** Returns undefined when the call is safe, otherwise a sentence explaining why it needs review. Throws when the run was aborted. */
-export async function classify(ctx: ExtensionContext, model: Model, event: ToolCallEvent): Promise<string | undefined> {
+export async function classify(ctx: ExtensionContext, model: Model, event: ToolCallEvent): Promise<Verdict | undefined> {
 	const pending = [
 		"## Pending tool call to classify",
 		"",
@@ -169,9 +172,9 @@ export async function classify(ctx: ExtensionContext, model: Model, event: ToolC
 		const verdict = JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] ?? "null") as { shouldBlock?: unknown; reason?: unknown } | null;
 		if (typeof verdict?.shouldBlock !== "boolean") throw new Error("the reply had no verdict");
 		if (!verdict.shouldBlock) return undefined;
-		return `Auto mode flagged this call: ${sanitize(typeof verdict.reason === "string" ? verdict.reason : "") || "it may be unsafe."}`;
+		return { flagged: true, note: `Auto mode flagged this call: ${sanitize(typeof verdict.reason === "string" ? verdict.reason : "") || "it may be unsafe."}` };
 	} catch (error) {
 		if (ctx.signal?.aborted) throw error;
-		return `Auto mode could not classify this call: ${sanitize(error instanceof Error ? error.message : String(error))}`;
+		return { flagged: false, note: `Auto mode could not classify this call: ${sanitize(error instanceof Error ? error.message : String(error))}` };
 	}
 }

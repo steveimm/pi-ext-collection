@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext, type ToolCallEvent, type ToolCallEventResult } from "@earendil-works/pi-coding-agent";
-import { classify } from "./classifier.js";
+import { classify, type Verdict } from "./classifier.js";
 
 type Mode = "yolo" | "manual" | "auto";
 type Settings = { mode: Mode; classifier?: { provider: string; id: string } };
@@ -43,10 +43,18 @@ export default function (pi: ExtensionAPI) {
 		showStatus();
 	}
 
-	async function ask(event: ToolCallEvent, ctx: ExtensionContext, note?: string): Promise<ToolCallEventResult | undefined> {
-		if (!ctx.hasUI) return { block: true, reason: "pi-permissions blocked this tool call because no one is available to approve it." };
-		const title = [`Allow ${event.toolName}?`, "", describeCall(event), ...(note ? ["", note] : [])].join("\n");
+	// pi-better-ui shows the decision on the tool call's row.
+	const decided = (event: ToolCallEvent, text: string) => pi.events.emit("pi-better-ui:tool-note", { toolCallId: event.toolCallId, key: "pi-permissions", text });
+
+	async function ask(event: ToolCallEvent, ctx: ExtensionContext, verdict?: Verdict): Promise<ToolCallEventResult | undefined> {
+		const label = verdict ? (verdict.flagged ? "flagged by classifier, " : "not classified, ") : "";
+		if (!ctx.hasUI) {
+			decided(event, `${label}rejected, no user to approve`);
+			return { block: true, reason: "pi-permissions blocked this tool call because no one is available to approve it." };
+		}
+		const title = [`Allow ${event.toolName}?`, "", describeCall(event), ...(verdict ? ["", verdict.note] : [])].join("\n");
 		const choice = await ctx.ui.select(title, ["Allow", "Reject"], { blockedKind: "permission", ...(ctx.signal ? { signal: ctx.signal } : {}) });
+		decided(event, `${label}${choice === "Allow" ? "approved" : "rejected"} by user`);
 		return choice === "Allow" ? undefined : { block: true, reason: "The user rejected this tool call.", terminate: true };
 	}
 
@@ -56,18 +64,21 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("tool_call", async (event, ctx) => {
-		if (settings.mode === "yolo" || READ_ONLY_TOOLS.has(event.toolName)) return;
+		if (settings.mode === "yolo") return;
+		if (READ_ONLY_TOOLS.has(event.toolName)) return void decided(event, "approved as read-only");
 		if (settings.mode === "manual") return ask(event, ctx);
 
 		const { classifier } = settings;
 		const model = (classifier && ctx.modelRegistry.find(classifier.provider, classifier.id)) ?? ctx.model;
-		let note: string | undefined;
+		let verdict: Verdict | undefined;
 		try {
-			note = model ? await classify(ctx, model, event) : "Auto mode has no model to classify this call.";
+			verdict = model ? await classify(ctx, model, event) : { flagged: false, note: "Auto mode has no model to classify this call." };
 		} catch {
 			return { block: true, reason: "Operation aborted" };
 		}
-		return note === undefined ? undefined : ask(event, ctx, note);
+		if (verdict) return ask(event, ctx, verdict);
+		decided(event, "approved by classifier");
+		return undefined;
 	});
 
 	pi.registerCommand("permissions", {

@@ -25,6 +25,17 @@ In non-interactive modes, calls that would need approval are blocked.
 `/permissions` lists the modes and the auto mode classifier setting.
 The choice is saved in `~/.pi/agent/pi-permissions.json` and applies to every session.
 With [pi-better-ui](../pi-better-ui/README.md) installed, the current mode appears at the right end of the input box's bottom border.
+Each tool call's status line also shows how it was approved:
+
+| Note | When |
+| --- | --- |
+| `approved as read-only` | `read`, `grep`, `find`, and `ls` in manual and auto mode |
+| `approved by classifier` | The classifier judged the call safe. |
+| `flagged by classifier, approved by user` | The classifier flagged the call and you allowed it. **Rejected** replaces **approved** when you reject it. |
+| `not classified, approved by user` | The classifier failed or no model was available, and you allowed the call. |
+| `approved by user`, `rejected by user` | Your choice in manual mode. |
+
+Yolo mode adds no note.
 
 ## Auto mode
 
