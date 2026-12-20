@@ -1,0 +1,142 @@
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { getMarkdownTheme, SessionManager, truncateHead, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { Container, Markdown, Text } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import { statusOf, SubagentManager, type Status, type Subagent } from "./manager.js";
+import { describe, formatElapsed, icon, pickSubagent, SubagentUi } from "./ui.js";
+
+type Result = { id: string; title: string; status: Status; durationMs?: number; answer: string };
+type Details = { results: Result[] };
+
+// Children load the user's extensions, except this one.
+const selfDirectory = dirname(fileURLToPath(import.meta.url));
+
+function resultOf(agent: Subagent): Result {
+	const outcome = agent.status === "completed" ? agent.answer || "The subagent gave no answer."
+		: agent.error ?? (agent.status === "stopped" ? "The user stopped it." : "");
+	const { content, truncated } = truncateHead(outcome);
+	const answer = truncated ? `${content}\n\n[The answer was truncated.]` : content;
+	const durationMs = agent.startedAt && agent.finishedAt ? agent.finishedAt - agent.startedAt : undefined;
+	return { id: agent.id, title: agent.title, status: agent.status, ...(durationMs === undefined ? {} : { durationMs }), answer };
+}
+
+export default function (pi: ExtensionAPI) {
+	let manager: SubagentManager | undefined;
+	let ui: SubagentUi | undefined;
+	let isIdle = () => true;
+	let pending: Result[] = [];
+	let timer: NodeJS.Timeout | undefined;
+
+	// Results that are ready together go out in one message, so they start one turn.
+	function deliver() {
+		if (!pending.length || !isIdle()) return;
+		const results = pending;
+		pending = [];
+		pi.sendMessage<Details>({
+			customType: "pi-subagent",
+			content: results.map(result => `Subagent "${result.title}" (${result.id}) ${result.status}.\n\n${result.answer}`).join("\n\n---\n\n"),
+			display: true,
+			details: { results },
+		}, { triggerTurn: true, deliverAs: "followUp" });
+	}
+
+	function notify(agent: Subagent) {
+		pending.push(resultOf(agent));
+		clearTimeout(timer);
+		timer = setTimeout(deliver, 100);
+	}
+
+	pi.on("session_start", (_event, ctx) => {
+		isIdle = () => ctx.isIdle();
+		manager = new SubagentManager(pi, ctx, selfDirectory, () => ui?.refresh(), notify);
+		if (ctx.mode === "tui") ui = new SubagentUi(pi, ctx, manager);
+	});
+
+	pi.on("agent_settled", () => deliver());
+
+	pi.on("session_shutdown", () => {
+		clearTimeout(timer);
+		pending = [];
+		ui?.dispose();
+		manager?.dispose();
+		ui = undefined;
+		manager = undefined;
+	});
+
+	pi.on("input", event => {
+		if (event.source !== "interactive") return { action: "continue" };
+		ui?.open(undefined);
+		ui?.dismissFinished();
+		return { action: "continue" };
+	});
+
+	pi.registerMessageRenderer<Details>("pi-subagent", (message, options, theme) => {
+		const results = message.details?.results;
+		if (!results) return undefined;
+		const box = new Container();
+		for (const result of results) {
+			const duration = result.durationMs === undefined ? "" : ` · ${formatElapsed(result.durationMs)}`;
+			const status = theme.fg("dim", `${result.status}${duration}`);
+			box.addChild(new Text(`${icon(theme, result.status)} Subagent ${theme.bold(result.title)} ${status}`, options.outputPad, 0));
+			if (options.expanded) box.addChild(new Markdown(result.answer, options.outputPad, 0, getMarkdownTheme()));
+		}
+		return box;
+	});
+
+	pi.registerTool({
+		name: "subagent",
+		label: "Subagent",
+		description: `Start a subagent that works on a task in its own session, or stop one.
+
+Actions:
+- start: requires title and task. Returns an ID immediately while the subagent runs in the background with the same model and tools.
+- stop: requires id and stops the subagent.
+
+The subagent starts with no knowledge of this conversation, so the task must contain everything it needs: the goal, relevant files, and constraints. When it finishes, its final answer arrives in a follow-up turn. You can finish your reply while it runs. Do not poll or wait for it. Up to 4 subagents run at once, and extra ones wait their turn.`,
+		promptSnippet: "Delegate a self-contained task to a background subagent.",
+		parameters: Type.Object({
+			action: Type.Union([Type.Literal("start"), Type.Literal("stop")]),
+			title: Type.Optional(Type.String({ minLength: 1, maxLength: 60, description: "For start: a 3 to 5 word title shown to the user." })),
+			task: Type.Optional(Type.String({ minLength: 1, description: "For start: the complete task for the subagent." })),
+			id: Type.Optional(Type.String({ description: "For stop: the ID returned by start." })),
+		}),
+		async execute(_callId, params) {
+			if (!manager) throw new Error("No session is active.");
+			if (params.action === "stop") {
+				if (!params.id) throw new Error("Provide the subagent ID.");
+				const agent = manager.stop(params.id, true);
+				return { content: [{ type: "text", text: `Stopped subagent "${agent.title}".` }], details: { id: agent.id } };
+			}
+			if (!params.title || !params.task) throw new Error("Provide a title and a task.");
+			const agent = manager.start(params.title, params.task);
+			const text = `Started subagent "${agent.title}" with ID ${agent.id}. Its answer will arrive in a follow-up turn.`;
+			return { content: [{ type: "text", text }], details: { id: agent.id } };
+		},
+	});
+
+	pi.registerCommand("agents", {
+		description: "List this session's subagents and open a transcript",
+		handler: async (_args, ctx) => {
+			if (!manager || !ui) return;
+			const live = [...manager.agents.values()];
+			const directory = manager.directory;
+			const saved = (directory ? await SessionManager.list(ctx.cwd, directory) : []).filter(info => !manager?.agents.has(info.id));
+			const labels = [
+				...live.map(agent => `${agent.title} · ${describe(agent)}`),
+				...saved.map(info => `${info.name ?? info.firstMessage} · ${info.modified.toLocaleString()}`),
+			];
+			if (!labels.length) return ctx.ui.notify("This session has no subagents.", "info");
+
+			const index = await pickSubagent(ctx, labels);
+			if (index === undefined) return;
+			const info = saved[index - live.length];
+			if (!info) return ui.open(live[index]);
+			const messages = SessionManager.open(info.path).buildSessionContext().messages;
+			ui.open({
+				id: info.id, title: info.name ?? info.firstMessage, task: "", status: statusOf(messages), saved: messages,
+				startedAt: info.created.getTime(), finishedAt: info.modified.getTime(), controller: new AbortController(),
+			});
+		},
+	});
+}

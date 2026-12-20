@@ -15,6 +15,7 @@ on:
           - pi-chat-template-kwargs
           - pi-permissions
           - pi-queue-message
+          - pi-subagent
           - pi-web-search
       version_bump:
         description: 'Version bump (none keeps the current package.json version)'

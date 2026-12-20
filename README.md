@@ -15,6 +15,7 @@ The root npm package is private and is not published.
 | [Web search](packages/pi-web-search/README.md) | `@steveimm/pi-web-search` | Search with Exa and read web pages with cached chunks and text lookup. |
 | [Better UI](packages/pi-better-ui/README.md) | `@steveimm/pi-better-ui` | Pin messages, keep user prompts visible while scrolling, show response duration and tokens, and show extension status in the input box. |
 | [Permissions](packages/pi-permissions/README.md) | `@steveimm/pi-permissions` | Choose yolo, manual, or auto approval for tool calls with `/permissions`. |
+| [Subagent](packages/pi-subagent/README.md) | `@steveimm/pi-subagent` | Hand tasks to background subagents and switch between their transcripts. List them with `/agents`. |
 
 Install several at once with the install script.
 It checks for pi 1.10.0 or later, then shows a checklist of the extensions and runs `pi install` for the ones you pick:
@@ -27,6 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/steveimm/pi-ext-collection/main/ins
 
 ```text
 packages/
+  pi-subagent/
   pi-permissions/
   pi-better-ui/
   pi-web-search/

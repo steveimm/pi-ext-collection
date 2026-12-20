@@ -5,7 +5,7 @@ set -euo pipefail
 
 MIN_PI_VERSION="1.10.0"
 SCOPE="@steveimm"
-NAMES=(pi-background pi-better-ui pi-change-dir pi-chat-template-kwargs pi-permissions pi-queue-message pi-web-search)
+NAMES=(pi-background pi-better-ui pi-change-dir pi-chat-template-kwargs pi-permissions pi-queue-message pi-subagent pi-web-search)
 SUMMARIES=(
 	"Background commands, checks, and reminders"
 	"Pinned messages, sticky prompts, timing"
@@ -13,6 +13,7 @@ SUMMARIES=(
 	"Override chat_template_kwargs with /ctk"
 	"Yolo, manual, or auto tool approval"
 	"Toggle or force-send queued messages"
+	"Background subagents with a transcript switcher"
 	"Web search and page reading"
 )
 SELECTED=()
