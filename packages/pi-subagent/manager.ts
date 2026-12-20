@@ -46,10 +46,10 @@ const BUILTIN_EXTENSIONS: InlineExtension[] = [
 ];
 
 // pi-permissions reads this to show its classifier which messages came from the user.
-const registryKey = Symbol.for("@steveimm/pi-subagent/sessions");
+const REGISTRY_KEY = Symbol.for("@steveimm/pi-subagent/sessions");
 type Registry = Map<string, { title: string; parentBranch: () => readonly SessionEntry[] }>;
-const shared = globalThis as typeof globalThis & { [registryKey]?: Registry };
-const registry = shared[registryKey] ??= new Map();
+const shared = globalThis as typeof globalThis & { [REGISTRY_KEY]?: Registry };
+const registry = shared[REGISTRY_KEY] ??= new Map();
 
 export const messagesOf = (agent: Subagent): readonly Message[] => agent.session?.messages ?? agent.saved ?? [];
 
@@ -265,7 +265,9 @@ export class SubagentManager {
 
 		registry.set(agent.id, { title: agent.title, parentBranch: () => ctx.sessionManager.getBranch() });
 		// Sharing the parent's runtime gives the child the same providers, including ones registered at runtime.
-		const modelRuntime = (ctx.modelRegistry as unknown as { runtime?: ModelRuntime }).runtime;
+		const modelRegistry = ctx.modelRegistry as unknown as { runtime?: unknown };
+		const modelRuntime = typeof modelRegistry.runtime === "object" && modelRegistry.runtime !== null
+			? modelRegistry.runtime as ModelRuntime : undefined;
 		const { session } = await createAgentSession({
 			cwd, agentDir, resourceLoader, sessionManager, settingsManager,
 			...(modelRuntime ? { modelRuntime } : {}),

@@ -4,7 +4,9 @@ import {
 	ToolExecutionComponent, UserMessageComponent,
 	type ExtensionAPI, type ExtensionContext, type Theme, type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
-import { Container, matchesKey, SelectList, Spacer, stripTerminalSequences, Text, truncateToWidth, type Component, type TUI } from "@earendil-works/pi-tui";
+import {
+	Container, matchesKey, SelectList, Spacer, stripTerminalSequences, Text, truncateToWidth, type Component, type TUI,
+} from "@earendil-works/pi-tui";
 import { messagesOf, type Message, type Status, type Subagent, type SubagentManager, type ToolPartial } from "./manager.js";
 
 type AnyTool = ToolDefinition<any, any, any>;

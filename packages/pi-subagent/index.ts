@@ -1,6 +1,8 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getMarkdownTheme, SessionManager, truncateHead, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+	DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, getMarkdownTheme, SessionManager, truncateHead, type ExtensionAPI,
+} from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { statusOf, SubagentManager, type Status, type Subagent } from "./manager.js";
@@ -15,7 +17,7 @@ const selfDirectory = dirname(fileURLToPath(import.meta.url));
 function resultOf(agent: Subagent): Result {
 	const outcome = agent.status === "completed" ? agent.answer || "The subagent gave no answer."
 		: agent.error ?? (agent.status === "stopped" ? "The user stopped it." : "");
-	const { content, truncated } = truncateHead(outcome);
+	const { content, truncated } = truncateHead(outcome, { maxLines: DEFAULT_MAX_LINES, maxBytes: DEFAULT_MAX_BYTES });
 	const answer = truncated ? `${content}\n\n[The answer was truncated.]` : content;
 	const durationMs = agent.startedAt && agent.finishedAt ? agent.finishedAt - agent.startedAt : undefined;
 	return { id: agent.id, title: agent.title, status: agent.status, ...(durationMs === undefined ? {} : { durationMs }), answer };
@@ -49,6 +51,10 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.on("session_start", (_event, ctx) => {
+		clearTimeout(timer);
+		pending = [];
+		ui?.dispose();
+		manager?.dispose();
 		isIdle = () => ctx.isIdle();
 		manager = new SubagentManager(pi, ctx, selfDirectory, () => ui?.refresh(), notify);
 		if (ctx.mode === "tui") ui = new SubagentUi(pi, ctx, manager);
