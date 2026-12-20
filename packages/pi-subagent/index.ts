@@ -56,7 +56,19 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("agent_settled", () => deliver());
 
+	// Notes from other extensions, such as pi-permissions' approval, end the tool row like pi-better-ui's rows.
+	const notes = new Map<string, Map<string, string>>();
+	pi.events.on("pi-better-ui:tool-note", data => {
+		const { toolCallId, key, text } = (data ?? {}) as { toolCallId?: unknown; key?: unknown; text?: unknown };
+		if (typeof toolCallId !== "string" || typeof key !== "string") return;
+		const row = notes.get(toolCallId) ?? new Map<string, string>();
+		if (typeof text === "string" && text) row.set(key, text);
+		else row.delete(key);
+		notes.set(toolCallId, row);
+	});
+
 	pi.on("session_shutdown", () => {
+		notes.clear();
 		clearTimeout(timer);
 		pending = [];
 		ui?.dispose();
@@ -114,9 +126,10 @@ The subagent starts with no knowledge of this conversation, so the task must con
 			return new Text(`${mark} Subagent ${theme.bold(title)} ${theme.fg("dim", status)}`, context.outputPad, 0);
 		},
 		renderResult(result, options, theme, context) {
-			if (!context.isError && !options.expanded) return new Container();
-			const text = result.content.flatMap(part => part.type === "text" ? [part.text] : []).join("\n");
-			return new Barred(new Text(theme.fg(context.isError ? "error" : "toolOutput", text), 0, 0), context.outputPad, theme);
+			const text = context.isError || options.expanded ? result.content.flatMap(part => part.type === "text" ? [part.text] : []).join("\n") : "";
+			const note = [...(notes.get(context.toolCallId)?.values() ?? [])].join(" · ");
+			const lines = [text && theme.fg(context.isError ? "error" : "toolOutput", text), note && theme.fg("dim", note)].filter(Boolean);
+			return lines.length ? new Barred(new Text(lines.join("\n"), 0, 0), context.outputPad, theme) : new Container();
 		},
 		async execute(_callId, params) {
 			if (!manager) throw new Error("No session is active.");
