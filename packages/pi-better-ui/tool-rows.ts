@@ -54,25 +54,6 @@ const textPart = (text: Component, part: "header" | "body"): Component => ({
 	invalidate: () => text.invalidate(),
 });
 
-/** Green behind added lines and red behind removed ones: edit's diff, and everything write writes. */
-function tintChanges(name: string, lines: string[], width: number, theme: Theme): string[] {
-	if (name !== "edit" && name !== "write") return lines;
-	const open = (paint: (text: string) => string) => paint("\0").split("\0")[0]!;
-	const added = open(text => theme.fg("toolDiffAdded", text));
-	const removed = open(text => theme.fg("toolDiffRemoved", text));
-	// A theme without colors returns plain text, so there is no prefix to match.
-	if (!added || !removed) return lines;
-	return lines.map(line => {
-		const color = name === "write" ? (/^\.\.\. \(\d+ more lines/.test(stripTerminalSequences(line)) ? undefined : "toolSuccessBg")
-			: line.startsWith(added) ? "toolSuccessBg" : line.startsWith(removed) ? "toolErrorBg" : undefined;
-		if (!color) return line;
-		// Styles inside the line reset the background, so it opens again after each reset.
-		const background = open(text => theme.bg(color, text));
-		const padded = line + " ".repeat(Math.max(0, width - visibleWidth(line)));
-		return background + padded.replace(/\x1b\[(?:0?|49|0;[\d;]*)m/g, reset => reset + background) + "\x1b[49m";
-	});
-}
-
 /** Lines of a tool's own call component, such as edit's diff or codemode's script, read at render time because the tool rebuilds it. */
 const boxPart = (box: Box | Container, part: "header" | "body"): Component => ({
 	render: width => (part === "header" ? box.children.slice(0, 1) : box.children.slice(1)).flatMap(child => child.render(width)),
@@ -83,7 +64,6 @@ const boxPart = (box: Box | Container, part: "header" | "body"): Component => ({
 class CallRow implements Component {
 	constructor(
 		readonly inner: Component,
-		private readonly name: string,
 		private readonly header: Component,
 		private readonly body: Component | undefined,
 		private readonly icon: string,
@@ -97,7 +77,7 @@ class CallRow implements Component {
 		const inner = Math.max(1, width - this.pad.length - 2);
 		const [first = "", ...rest] = this.header.render(inner);
 		const lines = [`${this.pad}${this.icon} ${first}`, ...rest.map(line => `${this.pad}  ${line}`)];
-		const body = this.body ? tintChanges(this.name, trimBlank(this.body.render(inner)), inner, this.theme) : [];
+		const body = this.body ? trimBlank(this.body.render(inner)) : [];
 		// Until a result arrives, the call ends the row, with the notes as its status line.
 		if (!this.state.result) {
 			const notes = this.notes();
@@ -222,13 +202,13 @@ export function registerToolRows(pi: ExtensionAPI, redraw: () => void): void {
 				const own = ownCall?.(args, theme, { ...context, lastComponent: SHELLS.has(name) ? undefined : unwrap(context.lastComponent) });
 				const rowNotes = notesOf(context.toolCallId);
 				if (own instanceof Box || own instanceof Container) {
-					return new CallRow(own, name, boxPart(own, "header"), boxPart(own, "body"), icon, pad, theme, context.state, rowNotes);
+					return new CallRow(own, boxPart(own, "header"), boxPart(own, "body"), icon, pad, theme, context.state, rowNotes);
 				}
 				if (own && !SHELLS.has(name)) {
-					return new CallRow(own, name, textPart(own, "header"), textPart(own, "body"), icon, pad, theme, context.state, rowNotes);
+					return new CallRow(own, textPart(own, "header"), textPart(own, "body"), icon, pad, theme, context.state, rowNotes);
 				}
 				const line = SHELLS.has(name) ? new Text(shellText(name, args, theme), 0, 0) : new Text(argsText(name, args, theme, context.expanded), 0, 0);
-				return new CallRow(line, name, line, undefined, icon, pad, theme, context.state, rowNotes);
+				return new CallRow(line, line, undefined, icon, pad, theme, context.state, rowNotes);
 			},
 			renderResult(result, options, theme, context) {
 				const own = ownResult(result, options, theme, { ...context, lastComponent: unwrap(context.lastComponent) });
