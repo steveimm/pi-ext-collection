@@ -1,6 +1,6 @@
 {
   "name": "@steveimm/pi-chat-template-kwargs",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Override chat_template_kwargs during a session with /ctk",
   "keywords": [
     "pi-package"

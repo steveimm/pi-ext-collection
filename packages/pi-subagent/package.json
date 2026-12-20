@@ -1,6 +1,6 @@
 {
   "name": "@steveimm/pi-subagent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Hand tasks to background subagents and switch between their transcripts",
   "keywords": [
     "pi-package"

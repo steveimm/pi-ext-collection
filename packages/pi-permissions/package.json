@@ -1,6 +1,6 @@
 {
   "name": "@steveimm/pi-permissions",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Choose yolo, manual, or auto approval for tool calls with /permissions",
   "keywords": [
     "pi-package"
