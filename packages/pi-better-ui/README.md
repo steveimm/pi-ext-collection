@@ -98,17 +98,24 @@ Timing works in fullscreen and regular modes.
 ## Tool rows
 
 Tool calls are drawn without the colored background.
-A status icon starts each row, and the tool's output follows below it:
+A status icon starts each row, and the tool's output follows behind a dim bar that closes on the row's last line:
 
 ```text
 ● bash npm test
-  Elapsed 2.0s · alt+b send to background
+│ PASS src/demo.test.ts
+╰ Elapsed 2.0s · alt+b send to background
+
 ✓ edit src/demo.ts
-  -1 export const answer = 41;
-  +1 export const answer = 42;
+│ -1 export const answer = 41;
+╰ +1 export const answer = 42;
+
 ✗ read src/missing.ts
-  ENOENT: no such file or directory
+╰ ENOENT: no such file or directory
+
 ✓ bg_process action="start" command="sleep 100" label="long sleep"
+│ {
+│   "id": "process-1",
+╰ ... (8 more lines, ctrl+o to expand)
 ```
 
 | Icon | Meaning |

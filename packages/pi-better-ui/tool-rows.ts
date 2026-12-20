@@ -1,5 +1,5 @@
 import { keyHint, type ExtensionAPI, type Theme, type ToolRenderers } from "@earendil-works/pi-coding-agent";
-import { Box, Container, replaceControlCharacters, stripTerminalSequences, Text, visibleWidth, type Component } from "@earendil-works/pi-tui";
+import { Box, Container, replaceControlCharacters, stripTerminalSequences, Text, type Component } from "@earendil-works/pi-tui";
 
 type RenderCall = NonNullable<ToolRenderers["renderCall"]>;
 type RenderResult = NonNullable<ToolRenderers["renderResult"]>;
@@ -11,13 +11,50 @@ const SHELLS = new Set(["bash", "powershell"]);
 const COLLAPSED_ARGS_CHARS = 100;
 const PREVIEW_LINES = 10;
 
-/** A component drawn after a prefix on its first line and an indent on the others. */
-class Framed implements Component {
-	constructor(readonly inner: Component, private readonly first: string, private readonly rest: string) {}
+type RowState = { result?: ResultRow };
+
+const isBlank = (line: string) => stripTerminalSequences(line).trim() === "";
+
+/** Drops blank lines at both ends, so the bar starts and ends on text. */
+function trimBlank(lines: readonly string[]): string[] {
+	let start = 0;
+	let end = lines.length;
+	while (start < end && isBlank(lines[start]!)) start++;
+	while (end > start && isBlank(lines[end - 1]!)) end--;
+	return lines.slice(start, end);
+}
+
+/** A dim │ before each output line, and ╰ before the last one when it closes the row. */
+const barred = (lines: readonly string[], pad: string, theme: Theme, closes = true) =>
+	lines.map((line, index) => `${pad}${theme.fg("dim", closes && index === lines.length - 1 ? "╰" : "│")} ${line}`);
+
+/** Lines of a tool's own box, such as edit's header or diff, read at render time because the tool rebuilds the box. */
+const boxPart = (box: Box, part: "header" | "body"): Component => ({
+	render: width => (part === "header" ? box.children.slice(0, 1) : box.children.slice(1)).flatMap(child => child.render(width)),
+	invalidate: () => box.invalidate(),
+});
+
+/** The call: a status icon before its header, and any output the call itself draws, such as edit's diff, below it. */
+class CallRow implements Component {
+	constructor(
+		readonly inner: Component,
+		private readonly header: Component,
+		private readonly body: Component | undefined,
+		private readonly icon: string,
+		private readonly pad: string,
+		private readonly theme: Theme,
+		private readonly state: RowState,
+	) {}
 
 	render(width: number): string[] {
-		const lines = this.inner.render(Math.max(1, width - visibleWidth(this.rest)));
-		return lines.map((line, index) => (index ? this.rest : this.first) + line);
+		const inner = Math.max(1, width - this.pad.length - 2);
+		const [first = "", ...rest] = this.header.render(inner);
+		const lines = [`${this.pad}${this.icon} ${first}`, ...rest.map(line => `${this.pad}  ${line}`)];
+		const body = this.body ? trimBlank(this.body.render(inner)) : [];
+		if (!body.length) return lines;
+		// The row's last line closes the bar, so the call closes it only while the result shows nothing.
+		const closes = !this.state.result || this.state.result.render(width).length === 0;
+		return [...lines, ...barred(body, this.pad, this.theme, closes)];
 	}
 
 	invalidate(): void {
@@ -25,20 +62,20 @@ class Framed implements Component {
 	}
 }
 
-/** A tool's own framed box, such as edit's header and diff, drawn without the box's background and padding. */
-class Unboxed implements Component {
-	constructor(readonly box: Box) {}
+/** The tool's output below the call, behind the bar. */
+class ResultRow implements Component {
+	constructor(readonly inner: Component, private readonly pad: string, private readonly theme: Theme) {}
 
 	render(width: number): string[] {
-		return this.box.children.flatMap(child => child.render(width));
+		return barred(trimBlank(this.inner.render(Math.max(1, width - this.pad.length - 2))), this.pad, this.theme);
 	}
 
 	invalidate(): void {
-		this.box.invalidate();
+		this.inner.invalidate();
 	}
 }
 
-const unwrap = (component: Component | undefined) => component instanceof Framed ? component.inner : component;
+const unwrap = (component: Component | undefined) => component instanceof CallRow || component instanceof ResultRow ? component.inner : component;
 const plain = (text: string) => stripTerminalSequences(text).split("\n").map(replaceControlCharacters).join("\n");
 
 function statusIcon(theme: Theme, context: Context): string {
@@ -85,7 +122,7 @@ const previewResult: RenderResult = (result, options, theme) => {
 	return new Text(text, 0, 0);
 };
 
-/** Draws tool rows without a background: a status icon, the call line, and the tool's output below. */
+/** Draws tool rows without a background: a status icon, the call line, and the tool's output below behind a │ bar. */
 export function registerToolRows(pi: ExtensionAPI): void {
 	pi.registerToolRenderer((name, next) => {
 		const base = next();
@@ -98,15 +135,19 @@ export function registerToolRows(pi: ExtensionAPI): void {
 			renderShell: "self",
 			renderCall(args, theme, context) {
 				const pad = " ".repeat(context.outputPad);
+				const icon = statusIcon(theme, context);
 				// Built-in call renderers also start the row's clock for the Elapsed line, so they always run.
 				const own = ownCall?.(args, theme, { ...context, lastComponent: SHELLS.has(name) ? undefined : unwrap(context.lastComponent) });
+				if (own instanceof Box) return new CallRow(own, boxPart(own, "header"), boxPart(own, "body"), icon, pad, theme, context.state);
 				const line = SHELLS.has(name) ? new Text(shellText(name, args, theme), 0, 0)
-					: own instanceof Box ? new Unboxed(own) : own ?? new Text(argsText(name, args, theme, context.expanded), 0, 0);
-				return new Framed(line, `${pad}${statusIcon(theme, context)} `, `${pad}  `);
+					: own ?? new Text(argsText(name, args, theme, context.expanded), 0, 0);
+				return new CallRow(line, line, undefined, icon, pad, theme, context.state);
 			},
 			renderResult(result, options, theme, context) {
-				const pad = " ".repeat(context.outputPad + 2);
-				return new Framed(ownResult(result, options, theme, { ...context, lastComponent: unwrap(context.lastComponent) }), pad, pad);
+				const own = ownResult(result, options, theme, { ...context, lastComponent: unwrap(context.lastComponent) });
+				const row = new ResultRow(own, " ".repeat(context.outputPad), theme);
+				(context.state as RowState).result = row;
+				return row;
 			},
 		};
 	});
