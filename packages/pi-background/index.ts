@@ -196,7 +196,7 @@ Actions:
 - read: requires id and returns the process status and recent output.
 - stop: requires id and stops the process and its children, cancelling any pending completion notification.
 
-Completion or failure sends the result and saved instruction in a follow-up turn. You can finish your reply while the process runs. Do not repeatedly poll just to wait for completion.
+Completion or failure automatically sends the result and saved instruction in a follow-up turn. You can finish your reply while the process runs. Do not repeatedly poll just to wait for completion, in codemode as well. If you need a command's result before continuing, run it with bash instead.
 
 Set instruction to describe what to do with the result. Process completion already sends a notification, so it does not need a separate watcher.
 
