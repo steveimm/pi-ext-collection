@@ -338,7 +338,7 @@ export class SubagentUi {
 			else this.passDown(data);
 		} else if (matchesKey(data, "enter")) {
 			this.open(rows[this.selected]);
-		} else if (data === "x") {
+		} else if (matchesKey(data, "x")) {
 			const agent = rows[this.selected];
 			if (agent) this.manager.stop(agent.id, false);
 		} else {

@@ -45,6 +45,7 @@ export default function (pi: ExtensionAPI) {
 		pending.push(resultOf(agent));
 		clearTimeout(timer);
 		timer = setTimeout(deliver, 100);
+		timer.unref();
 	}
 
 	pi.on("session_start", (_event, ctx) => {
@@ -79,7 +80,7 @@ export default function (pi: ExtensionAPI) {
 			const duration = result.durationMs === undefined ? "" : ` · ${formatElapsed(result.durationMs)}`;
 			const status = theme.fg("dim", `${result.status}${duration}`);
 			box.addChild(new Text(`${icon(theme, result.status)} Subagent ${theme.bold(result.title)} ${status}`, options.outputPad, 0));
-			if (options.expanded) box.addChild(new Markdown(result.answer, options.outputPad, 0, getMarkdownTheme()));
+			if (options.expanded) box.addChild(new Markdown(result.answer, options.outputPad + 2, 0, getMarkdownTheme()));
 		}
 		return box;
 	});
@@ -101,6 +102,22 @@ The subagent starts with no knowledge of this conversation, so the task must con
 			task: Type.Optional(Type.String({ minLength: 1, description: "For start: the complete task for the subagent." })),
 			id: Type.Optional(Type.String({ description: "For stop: the ID returned by start." })),
 		}),
+		// Drawn like the result line, without the default shell, so it matches pi-better-ui's tool rows.
+		renderShell: "self",
+		renderCall(args, theme, context) {
+			const stop = args.action === "stop";
+			const title = (stop && args.id ? manager?.agents.get(args.id)?.title ?? args.id : args.title) || "...";
+			const status = context.isError ? `${stop ? "stop" : "start"} failed` : stop ? (context.isPartial ? "stopping" : "stopped")
+				: context.isPartial ? "starting" : "started";
+			const mark = context.isError ? theme.fg("error", "✗") : !context.isPartial ? theme.fg("success", "✓")
+				: context.executionStarted ? theme.fg("accent", "●") : theme.fg("dim", "○");
+			return new Text(`${mark} Subagent ${theme.bold(title)} ${theme.fg("dim", status)}`, context.outputPad, 0);
+		},
+		renderResult(result, options, theme, context) {
+			if (!context.isError && !options.expanded) return new Container();
+			const text = result.content.flatMap(part => part.type === "text" ? [part.text] : []).join("\n");
+			return new Text(theme.fg(context.isError ? "error" : "toolOutput", text), context.outputPad + 2, 0);
+		},
 		async execute(_callId, params) {
 			if (!manager) throw new Error("No session is active.");
 			if (params.action === "stop") {
@@ -118,6 +135,7 @@ The subagent starts with no knowledge of this conversation, so the task must con
 	pi.registerCommand("agents", {
 		description: "List this session's subagents and open a transcript",
 		handler: async (_args, ctx) => {
+			if (ctx.mode !== "tui") return ctx.ui.notify("/agents requires TUI mode.", "error");
 			if (!manager || !ui) return;
 			const live = [...manager.agents.values()];
 			const directory = manager.directory;

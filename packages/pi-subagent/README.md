@@ -5,18 +5,11 @@ Each subagent runs in the background in its own session, and you can switch betw
 
 ## Install
 
-After publication:
-
 ```bash
 pi install npm:@steveimm/pi-subagent
 ```
 
-For local development, run from the repository root:
-
-```bash
-npm ci
-pi -e ./packages/pi-subagent
-```
+Requires Pi 1.10.0 or later.
 
 ## How it works
 
@@ -51,21 +44,25 @@ While the session has subagents, a list appears below the input box:
   ○ review the diff · completed 42s · 860 tokens
 ```
 
-The filled bullet marks the session on screen. The token count is what the subagent has generated so far.
+The filled bullet marks the session on screen.
+The token count is what the subagent has generated so far.
 
 | Key | Action |
 | --- | --- |
-| Down, at the end of the input box's last line | Move into the list. Text in the input box stays. |
-| Up and Down | Select an entry. Up on **Main session** returns to the input box. Down past the last subagent moves on to the background task counter of [pi-background](../pi-background/README.md), when it shows one. |
-| Enter | Show the selected transcript, or return to the main session. |
-| `x` | Stop the selected subagent. |
+| **Down**, at the end of the input box's last line | Move into the list. Text in the input box stays. |
+| **Up**/**Down** | Select an entry. **Up** on **Main session** returns to the input box. **Down** past the last subagent moves on to the background task counter of [pi-background](../pi-background/README.md), when it shows one. |
+| **Enter** | Show the selected transcript, or return to the main session. |
+| **x** | Stop the selected subagent. |
 
 A subagent's transcript takes the main chat's place, rendered and scrolled the same way, and updates while the subagent works.
-The input box still talks to the main agent. Sending a message returns to the main session.
+The input box still talks to the main agent.
+Sending a message returns to the main session.
 Other keys typed in the list go to the input box.
 
 Finished subagents leave the list when you send your next message.
 `/agents` lists every subagent of the current session, including earlier ones, and opens any transcript.
+Its hint line reads `↑/↓ select · enter view · esc close`.
+The list and `/agents` need TUI mode.
 
 ## Saved transcripts
 
@@ -83,6 +80,13 @@ Starting a subagent is a tool call too, so manual and auto mode check it.
 
 ## Development
 
+From the repository root:
+
 ```bash
 npm run check --workspace=packages/pi-subagent
+pi -e ./packages/pi-subagent
 ```
+
+## License
+
+MIT
