@@ -1,7 +1,7 @@
 import { estimateTokens, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 
-export const timingEntryType = "pi-better-ui/worked";
+export const TIMING_ENTRY_TYPE = "pi-better-ui/worked";
 type TimingEntry = { text: string; durationMs: number; completedAt: string };
 type Message = Parameters<typeof estimateTokens>[0];
 
@@ -23,13 +23,13 @@ export function formatTokens(count: number): string {
 }
 
 export function workingText(durationMs: number, outputTokens: number): string {
-	const tokens = outputTokens ? ` • ${formatTokens(outputTokens)} ${outputTokens === 1 ? "token" : "tokens"}` : "";
-	return `Working • ${formatDuration(durationMs)}${tokens}`;
+	const tokens = outputTokens ? ` · ${formatTokens(outputTokens)} ${outputTokens === 1 ? "token" : "tokens"}` : "";
+	return `Working · ${formatDuration(durationMs)}${tokens}`;
 }
 
 export function completionText(durationMs: number, completedAt: Date): string {
 	const time = completedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
-	return `Worked for ${formatDuration(durationMs)} • ${time}`;
+	return `Worked for ${formatDuration(durationMs)} · ${time}`;
 }
 
 export function registerTiming(pi: ExtensionAPI): void {
@@ -47,12 +47,12 @@ export function registerTiming(pi: ExtensionAPI): void {
 		streaming = undefined;
 	}
 
-	pi.registerEntryRenderer<TimingEntry>(timingEntryType, (entry, _options, theme) => entry.data
+	pi.registerEntryRenderer<TimingEntry>(TIMING_ENTRY_TYPE, (entry, _options, theme) => entry.data
 		? new Text(theme.fg("dim", entry.data.text), pi.getSettings().outputPad ?? 1, 0) : undefined);
 
 	// Earlier builds stored timing lines as conversation messages.
-	const keepMessage = (message: { role: string; customType?: string }) => message.role !== "custom" || message.customType !== timingEntryType;
-	pi.registerMessageRenderer(timingEntryType, (message, options, theme) =>
+	const keepMessage = (message: { role: string; customType?: string }) => message.role !== "custom" || message.customType !== TIMING_ENTRY_TYPE;
+	pi.registerMessageRenderer(TIMING_ENTRY_TYPE, (message, options, theme) =>
 		new Text(theme.fg("dim", typeof message.content === "string" ? message.content : ""), options.outputPad ?? 1, 0));
 	pi.on("context", event => ({ messages: event.messages.filter(keepMessage) }));
 	pi.on("session_before_compact", ({ preparation }) => {
@@ -63,7 +63,7 @@ export function registerTiming(pi: ExtensionAPI): void {
 		const entries = preparation.entriesToSummarize;
 		for (let i = entries.length - 1; i >= 0; i--) {
 			const entry = entries[i]!;
-			if (entry.type === "custom_message" && entry.customType === timingEntryType) entries.splice(i, 1);
+			if (entry.type === "custom_message" && entry.customType === TIMING_ENTRY_TYPE) entries.splice(i, 1);
 		}
 	});
 	pi.on("message_update", ({ message }) => { if (started !== undefined && message.role === "assistant") streaming = message; });
@@ -90,7 +90,7 @@ export function registerTiming(pi: ExtensionAPI): void {
 		const completedAt = new Date();
 		stop();
 		ctx.ui.setWorkingMessage();
-		pi.appendEntry<TimingEntry>(timingEntryType, {
+		pi.appendEntry<TimingEntry>(TIMING_ENTRY_TYPE, {
 			text: completionText(durationMs, completedAt),
 			durationMs,
 			completedAt: completedAt.toISOString(),

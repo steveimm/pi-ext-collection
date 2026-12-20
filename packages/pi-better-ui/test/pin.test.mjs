@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { initTheme, SessionManager } from "@earendil-works/pi-coding-agent";
 import { getKeybindings, ScrollView, stripTerminalSequences, Text, TuiAltScreen, visibleWidth, VStack } from "@earendil-works/pi-tui";
-import { createPinLayout, pinEntryType, pinnableMessages, pinnedMessage, registerPin, showPinList } from "../pin.ts";
+import { createPinLayout, PIN_ENTRY_TYPE, pinnableMessages, pinnedMessage, registerPin, showPinList } from "../pin.ts";
 import { assertKeyHints } from "../../../test/helpers.mjs";
 
 const { renderLayoutFrame, getScrollViewBox } = await import(new URL("./layout.js", import.meta.resolve("@earendil-works/pi-tui")));
@@ -27,13 +27,13 @@ test("the pin list includes user and assistant text and restores branch-local pi
 	assert(!JSON.stringify(messages).includes("PRIVATE_THINKING"));
 	assert(!JSON.stringify(messages).includes("Worked for"));
 	const before = session.buildSessionProjection().messages;
-	session.appendCustomEntry(pinEntryType, { id: messages[1].id });
+	session.appendCustomEntry(PIN_ENTRY_TYPE, { id: messages[1].id });
 	assert.deepEqual(pinnedMessage(session.getBranch()), messages[1]);
 	assert.deepEqual(session.buildSessionProjection().messages, before);
 	const state = registerPin({ on: (name, handler) => events.set(name, handler), registerCommand() {} });
 	events.get("session_start")({}, { sessionManager: session });
 	assert.deepEqual(state.message, messages[1]);
-	session.appendCustomEntry(pinEntryType, { id: null });
+	session.appendCustomEntry(PIN_ENTRY_TYPE, { id: null });
 	events.get("session_tree")({}, { sessionManager: session });
 	assert.equal(state.message, undefined);
 	assert.deepEqual(session.buildSessionProjection().messages, before);

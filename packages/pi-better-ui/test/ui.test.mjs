@@ -3,7 +3,7 @@ import test from "node:test";
 import { AssistantMessageComponent, convertToLlm, initTheme, prepareBranchEntries, SessionManager, UserMessageComponent } from "@earendil-works/pi-coding-agent";
 import { Container, ScrollView, stripTerminalSequences, Text, TuiAltScreen, VStack, visibleWidth } from "@earendil-works/pi-tui";
 import { attachStickyPrompt, findMessages, promptAbove } from "../sticky.ts";
-import { completionText, formatDuration, registerTiming, timingEntryType } from "../timing.ts";
+import { completionText, formatDuration, registerTiming, TIMING_ENTRY_TYPE } from "../timing.ts";
 
 const { renderLayoutFrame } = await import(new URL("./layout.js", import.meta.resolve("@earendil-works/pi-tui")));
 const { prepareCompaction } = await import(new URL("./core/compaction/compaction.js", import.meta.resolve("@earendil-works/pi-coding-agent")));
@@ -169,7 +169,7 @@ test("duration and completion labels use the requested units and local clock", (
 	for (const [ms, text] of [[100, "0s"], [15_999, "15s"], [60_000, "1m 0s"], [125_000, "2m 5s"], [3_605_000, "1h 0m 5s"]]) {
 		assert.equal(formatDuration(ms), text);
 	}
-	assert.equal(completionText(15_000, new Date(2026, 10, 16, 21, 15)), "Worked for 15s • 9:15 PM");
+	assert.equal(completionText(15_000, new Date(2026, 10, 16, 21, 15)), "Worked for 15s · 9:15 PM");
 });
 
 test("working duration spans repeated agent starts and records one display-only completion", t => {
@@ -189,31 +189,31 @@ test("working duration spans repeated agent starts and records one display-only 
 	});
 	const ctx = { mode: "tui", ui: { setWorkingMessage: value => working.push(value) } };
 	events.get("agent_start")({}, ctx);
-	assert.equal(working[0], "Working • 0s");
+	assert.equal(working[0], "Working · 0s");
 	now = 1500;
 	update();
-	assert.equal(working.at(-1), "Working • 1s");
+	assert.equal(working.at(-1), "Working · 1s");
 	events.get("agent_start")({}, ctx);
 	now = 3200;
 	events.get("agent_settled")({ aborted: false }, ctx);
 	events.get("agent_settled")({ aborted: false }, ctx);
 	assert.equal(intervals.length, 1);
 	assert.equal(sent.length, 1);
-	assert.equal(sent[0][0], timingEntryType);
-	assert.match(sent[0][1].text, /^Worked for 3s • /);
+	assert.equal(sent[0][0], TIMING_ENTRY_TYPE);
+	assert.match(sent[0][1].text, /^Worked for 3s · /);
 	assert.equal(sent[0][1].durationMs, 3200);
 	assert.equal(working.at(-1), undefined);
 	assert.deepEqual(cleared, intervals);
 	const user = { role: "user", content: "hello" };
 	const notice = { role: "custom", customType: "other", content: "keep" };
-	const legacy = { role: "custom", customType: timingEntryType, content: "Worked for 3s • 9:15 PM" };
+	const legacy = { role: "custom", customType: TIMING_ENTRY_TYPE, content: "Worked for 3s • 9:15 PM" };
 	assert.deepEqual(events.get("context")({ messages: [user, legacy, notice] }).messages, [user, notice]);
 	const preparation = { messagesToSummarize: [user, legacy, notice], turnPrefixMessages: [legacy, user] };
 	events.get("session_before_compact")({ preparation });
 	assert.deepEqual(preparation.messagesToSummarize, [user, notice]);
 	assert.deepEqual(preparation.turnPrefixMessages, [user]);
 	const retained = { type: "custom_message", customType: "other", content: "keep" };
-	const entries = [{ type: "custom_message", customType: timingEntryType, content: legacy.content }, retained];
+	const entries = [{ type: "custom_message", customType: TIMING_ENTRY_TYPE, content: legacy.content }, retained];
 	events.get("session_before_tree")({ preparation: { entriesToSummarize: entries } });
 	assert.deepEqual(entries, [retained]);
 
@@ -233,12 +233,12 @@ test("timing metadata stays out of native context and summary preparation withou
 	session.appendMessage(user("First question"));
 	session.appendMessage(assistant("First answer"));
 	const data = { text: "Worked for 15s • 9:15 PM", durationMs: 15_000, completedAt: "2026-11-16T12:15:00.000Z" };
-	session.appendCustomEntry(timingEntryType, data);
+	session.appendCustomEntry(TIMING_ENTRY_TYPE, data);
 	session.appendCustomMessageEntry("other", "Keep this notice", true);
 	session.appendMessage(user("Second question"));
 	session.appendMessage(assistant("Second answer"));
 	const entries = session.getBranch();
-	assert.deepEqual(entries.find(entry => entry.type === "custom" && entry.customType === timingEntryType).data, data);
+	assert.deepEqual(entries.find(entry => entry.type === "custom" && entry.customType === TIMING_ENTRY_TYPE).data, data);
 	const context = convertToLlm(session.buildSessionProjection().messages);
 	const preparation = prepareCompaction(entries, { enabled: true, reserveTokens: 1024, keepRecentTokens: 1 });
 	assert(preparation);
@@ -247,7 +247,7 @@ test("timing metadata stays out of native context and summary preparation withou
 	for (const messages of [context, summaries, branch]) {
 		const text = JSON.stringify(messages);
 		assert(!text.includes("Worked for"));
-		assert(!text.includes(timingEntryType));
+		assert(!text.includes(TIMING_ENTRY_TYPE));
 		assert(text.includes("Keep this notice"));
 	}
 });

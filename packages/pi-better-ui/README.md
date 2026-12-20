@@ -1,20 +1,14 @@
-# pi-better-ui
+# @steveimm/pi-better-ui
 
-Message pinning, sticky user prompts, response timing, and an input box status for Pi 1.10.0 or later.
+A [Pi](https://github.com/earendil-works/pi) extension that adds message pinning, sticky user prompts, response timing, compact tool rows, and an input box status.
 
-## Usage
-
-Load the local package from this repository:
-
-```bash
-pi -e ./packages/pi-better-ui
-```
-
-After publication, install it with:
+## Install
 
 ```bash
 pi install npm:@steveimm/pi-better-ui
 ```
+
+Requires Pi 1.10.0 or later.
 
 ## Pin messages
 
@@ -24,14 +18,14 @@ The list opens on the pinned message, if there is one.
 
 | Key | Action |
 | --- | --- |
-| **Up / Down** | Select a message. |
-| **PageUp / PageDown** | Move through the list by a page. |
+| **Up**/**Down** | Select a message. |
+| **Page Up**/**Page Down** | Move through the list by a page. |
 | **p** | Pin the selected message. |
 | **x** | Unpin the selected message when it is the pinned one. |
-| **esc** | Close the list. |
+| **Esc** | Close the list. |
 
 The list stays open after **p** and **x**.
-Its hints show **x unpin** on the pinned message and **p pin** on the others.
+Its hints show `x unpin` on the pinned message and `p pin` on the others.
 Pinning requires fullscreen mode.
 The chat uses two-thirds of the window and the pinned message uses one-third on the right, separated by a vertical line.
 You can keep chatting while the message stays visible and use the mouse wheel over the pinned pane to scroll it.
@@ -65,12 +59,12 @@ pi.events.emit("pi-better-ui:input-status", { key: "my-extension", text: "auto m
 Emit again with the same key to change the text, or without `text` to remove it.
 Texts from several extensions are joined with ` · `.
 The text is hidden when the window is too narrow to fit it.
-[pi-permissions](../pi-permissions/README.md) uses this to show its mode.
+[pi-permissions](../pi-permissions/README.md) shows its mode this way, and [pi-chat-template-kwargs](../pi-chat-template-kwargs/README.md) shows its active overrides.
 
 ## Response navigation
 
 In fullscreen mode, **Ctrl+Alt+Up** jumps to the previous assistant response and **Ctrl+Alt+Down** jumps to the next.
-On macOS, use **Ctrl+Option+Up/Down**.
+On macOS, use **Ctrl+Option+Up** and **Ctrl+Option+Down**.
 The shortcuts scroll the main chat to assistant text, skipping user messages, tool output, and thinking-only entries.
 Your input draft and pinned message are preserved.
 
@@ -79,7 +73,7 @@ Your input draft and pinned message are preserved.
 The native loading animation shows elapsed time beside its label, followed by the number of tokens the model has generated:
 
 ```text
-Working • 15s • 1.2k tokens
+Working · 15s · 1.2k tokens
 ```
 
 Like the duration, the token count covers the whole run and adds up every model response, including those between tool calls.
@@ -90,7 +84,7 @@ Counts of 1,000 or more use k and M, as in Pi's footer.
 When the run ends, a line follows the response:
 
 ```text
-Worked for 15s • 9:15 PM
+Worked for 15s · 9:15 PM
 ```
 
 The duration covers the whole run, including model requests, tools, retries, and waiting time.
@@ -101,14 +95,48 @@ They are excluded from model requests, compaction, and branch summaries and do n
 Timing messages saved by earlier builds are filtered from those paths while the extension is loaded.
 Timing works in fullscreen and regular modes.
 
+## Tool rows
+
+Tool calls are drawn without the colored background.
+A status icon starts each row, and the tool's output follows below it:
+
+```text
+● bash npm test
+  Elapsed 2.0s · alt+b send to background
+✓ edit src/demo.ts
+  -1 export const answer = 41;
+  +1 export const answer = 42;
+✗ read src/missing.ts
+  ENOENT: no such file or directory
+✓ bg_process action="start" command="sleep 100" label="long sleep"
+```
+
+| Icon | Meaning |
+| --- | --- |
+| `○` | Waiting to run, for example for approval |
+| `●` | Running |
+| `✓` | Done |
+| `✗` | Failed |
+
+Built-in tools keep Pi's wording and output.
+Tools without their own call line show every argument, one per line when expanded with **Ctrl+O**.
+Tools that draw their own call line, such as codemode, keep their own look.
+
 ## Development
+
+From the repository root:
 
 ```bash
 npm run check --workspace=packages/pi-better-ui
 npm test --workspace=packages/pi-better-ui
 npm run test:terminal --workspace=packages/pi-better-ui
+pi -e ./packages/pi-better-ui
 ```
 
 Terminal tests require tmux and use a local fixture provider.
 They check the pin list, pinned panes, scrolling, narrow windows, mode changes, reloads, tool execution, interruption, and compatibility with `pi-background` and `pi-queue-message`.
 The fullscreen adapter uses Pi's rendered component layout and is verified against Pi 1.10.0.
+
+## License
+
+MIT

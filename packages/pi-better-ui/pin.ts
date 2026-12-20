@@ -6,7 +6,7 @@ import type { LAYOUT_NODE as PiTuiLayoutNode } from "@earendil-works/pi-tui/dist
 // Symbol.for returns the same key pi-tui registers. The type-only import above is removed from the emitted code.
 const LAYOUT_NODE: typeof PiTuiLayoutNode = Symbol.for("@earendil-works/pi-tui/layout-node") as typeof PiTuiLayoutNode;
 
-export const pinEntryType = "pi-better-ui/pin";
+export const PIN_ENTRY_TYPE = "pi-better-ui/pin";
 export type PinMessage = { id: string; role: "user" | "assistant"; text: string };
 export type PinState = { message: PinMessage | undefined; requestRender: () => void; unpin: () => void };
 
@@ -21,14 +21,14 @@ export function pinnableMessages(entries: readonly SessionEntry[]): PinMessage[]
 }
 
 export function pinnedMessage(entries: readonly SessionEntry[]): PinMessage | undefined {
-	const saved = [...entries].reverse().find(entry => entry.type === "custom" && entry.customType === pinEntryType);
+	const saved = [...entries].reverse().find(entry => entry.type === "custom" && entry.customType === PIN_ENTRY_TYPE);
 	const data = saved?.type === "custom" ? saved.data as { id?: string | null } | undefined : undefined;
 	return data?.id ? pinnableMessages(entries).find(message => message.id === data.id) : undefined;
 }
 
 const roleLabel = (message: PinMessage) => message.role === "user" ? "You" : "Assistant";
 // The close button is " x " at the right end of the pinned pane's heading.
-const closeWidth = 3;
+const CLOSE_WIDTH = 3;
 
 export function createPinLayout(tui: TUI, chat: Component, state: PinState, theme: () => Theme) {
 	let displayed: PinMessage | undefined;
@@ -42,8 +42,8 @@ export function createPinLayout(tui: TUI, chat: Component, state: PinState, them
 				scroll.scrollToStart();
 			}
 			const title = theme().fg("accent", ` Pinned · ${displayed ? roleLabel(displayed) : ""}`);
-			if (width <= closeWidth) return [truncateToWidth(title, width)];
-			return [`${truncateToWidth(title, width - closeWidth, "…", true)} ${theme().style("x", { fg: "text", bold: true })} `];
+			if (width <= CLOSE_WIDTH) return [truncateToWidth(title, width)];
+			return [`${truncateToWidth(title, width - CLOSE_WIDTH, "…", true)} ${theme().style("x", { fg: "text", bold: true })} `];
 		},
 		invalidate() { content.invalidate(); },
 	};
@@ -56,7 +56,7 @@ export function createPinLayout(tui: TUI, chat: Component, state: PinState, them
 			scroll.scrollBy(event.wheelDelta ?? 0);
 			return { handled: true };
 		}
-		const onClose = event.y === 0 && event.width > closeWidth && event.x >= event.width - closeWidth && event.button === "left";
+		const onClose = event.y === 0 && event.width > CLOSE_WIDTH && event.x >= event.width - CLOSE_WIDTH && event.button === "left";
 		if (!onClose || (event.type !== "press" && event.type !== "click")) return;
 		if (event.type === "click") state.unpin();
 		return { handled: true };
@@ -156,7 +156,7 @@ export function registerPin(pi: ExtensionAPI): PinState {
 	const state: PinState = { message: undefined, requestRender() {}, unpin: () => pin(undefined) };
 	function pin(message: PinMessage | undefined) {
 		state.message = message;
-		pi.appendEntry(pinEntryType, { id: message?.id ?? null });
+		pi.appendEntry(PIN_ENTRY_TYPE, { id: message?.id ?? null });
 		state.requestRender();
 	}
 	const restore = (ctx: ExtensionContext) => {

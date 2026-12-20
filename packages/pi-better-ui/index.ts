@@ -3,10 +3,12 @@ import { registerTiming } from "./timing.js";
 import { registerStickyPrompt } from "./sticky.js";
 import { createPinLayout, registerPin } from "./pin.js";
 import { registerInputStatus } from "./input-status.js";
+import { registerToolRows } from "./tool-rows.js";
 
 export default function (pi: ExtensionAPI) {
 	registerTiming(pi);
 	registerInputStatus(pi);
+	registerToolRows(pi);
 	const pin = registerPin(pi);
 	registerStickyPrompt(pi, (tui, chat, theme) => {
 		pin.requestRender = () => tui.requestRender();
