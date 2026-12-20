@@ -13,8 +13,8 @@ const SHELLS = new Set(["bash", "powershell"]);
 // Same limits as Pi's generic tool rows.
 const COLLAPSED_ARGS_CHARS = 100;
 const PREVIEW_LINES = 10;
-// Collapsed shell commands, like Pi's codemode scripts and write content.
-const COMMAND_PREVIEW_LINES = 10;
+// Lines of a collapsed shell command.
+const COMMAND_PREVIEW_LINES = 5;
 /** Other extensions emit `{ toolCallId, key, text }` on this channel to add a note to a tool call's status line. Omit text to remove it. */
 export const TOOL_NOTE_CHANNEL = "pi-better-ui:tool-note";
 
