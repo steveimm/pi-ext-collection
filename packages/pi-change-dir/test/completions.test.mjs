@@ -17,10 +17,10 @@ function setup(t) {
 }
 
 function provider(cwd, current = {}) {
-	let start;
+	const handlers = new Map();
 	let factory;
-	registerDirectoryCompletions({ on: (_event, handler) => { start = handler; } });
-	start({}, { mode: "tui", cwd, ui: { addAutocompleteProvider: value => { factory = value; } } });
+	registerDirectoryCompletions({ on: (event, handler) => { handlers.set(event, handler); } });
+	handlers.get("session_start")({}, { mode: "tui", cwd, ui: { addAutocompleteProvider: value => { factory = value; } } });
 	return factory(current);
 }
 

@@ -35,8 +35,10 @@ export async function directorySuggestions(input: string, cwd: string): Promise<
 }
 
 export function registerDirectoryCompletions(pi: ExtensionAPI): void {
+	let installedFor: unknown;
 	pi.on("session_start", (_event, ctx) => {
-		if (ctx.mode !== "tui") return;
+		if (ctx.mode !== "tui" || installedFor === ctx.ui) return;
+		installedFor = ctx.ui;
 		const argument = (lines: string[], row: number, col: number) => row === 0
 			? lines[0]?.slice(0, col).match(/^\s*\/cd[ \t]+(.*)$/)?.[1] : undefined;
 		ctx.ui.addAutocompleteProvider(current => ({
@@ -64,4 +66,5 @@ export function registerDirectoryCompletions(pi: ExtensionAPI): void {
 			},
 		}));
 	});
+	pi.on("session_shutdown", () => { installedFor = undefined; });
 }
