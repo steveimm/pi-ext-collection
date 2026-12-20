@@ -14,11 +14,11 @@ const packagePath = process.env.PI_QUEUE_MESSAGE_TEST_PACKAGE ?? fileURLToPath(n
 const backgroundPath = fileURLToPath(new URL("../../pi-background", import.meta.url));
 const providerSource = fileURLToPath(new URL("fixtures/provider.js", import.meta.url));
 const cliPath = join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "bundle/cli.js");
-const toggleHint = "tab toggle steering or follow up";
+const toggleHint = "tab toggle steering or follow-up";
 const forceKey = process.platform === "darwin" ? "option+s" : "alt+s";
 const forceHint = `${forceKey} force send`;
 
-function quote(value) { return `'${value.replace(/'/g, `'\''`)}'`; }
+const quote = value => `'${value.replace(/'/g, `'\\''`)}'`;
 
 async function run(mode, order, withImage = false) {
 	const root = realpathSync(mkdtempSync(join(tmpdir(), "pi-queue-terminal-")));

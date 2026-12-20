@@ -80,13 +80,13 @@ export default function (pi: ExtensionAPI) {
 			}
 			const display = this;
 			ctx.ui.setWidget("pi-queue-message", (_ui, theme) => {
-				const toggle = theme.style("tab", { fg: "text", bold: true }) + theme.fg("dim", " toggle steering or follow up");
+				const toggle = theme.style("tab", { fg: "text", bold: true }) + theme.fg("dim", " toggle steering or follow-up");
 				const send = theme.style(stripTerminalSequences(rawKeyHint("alt+s", "")), { fg: "text", bold: true }) + theme.fg("dim", "force send");
 				const hint = new Text("", 0, 0);
 				return {
 					render(width: number) {
 						if (stopped || disabled || !queue?.canToggle || queue.isForcing || !editorFocused(display)) return [];
-						hint.setText(display.editor.getText() === "" ? `${toggle}  ${send}` : send);
+						hint.setText(display.editor.getText() === "" ? `${toggle} · ${send}` : send);
 						return hint.render(width);
 					},
 					invalidate() { hint.invalidate(); },
