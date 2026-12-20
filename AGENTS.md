@@ -69,7 +69,7 @@ Pin `devDependencies` to exact versions.
 - Store user settings in `join(getAgentDir(), "<name>.json")`, and treat a missing file as the defaults.
 - Send results that arrive later to the agent with `pi.sendMessage({ customType: "<package>", content, display: true, details }, { triggerTurn: true, deliverAs: "followUp" })`.
   Send only while `ctx.isIdle()`, retry on `agent_settled`, batch results that are ready together into one message, and register a message renderer for the custom type.
-  The renderer draws one line per result, such as `✓ Subagent fix tests completed · 42s` or `✗ Background process build failed · exit 1`, and shows details when expanded.
+  The renderer draws one line per result, such as `✓ Subagent fix tests completed · 42s` or `✗ Background process build failed · exit 1`, and shows details behind the same `│` bar when expanded.
 
 ## Tools
 
@@ -78,8 +78,9 @@ Pin `devDependencies` to exact versions.
 - Every parameter has a description that ends with a period. Write defaults as "Defaults to 5."
 - Tools that return data reply with JSON text, `structuredContent`, and an `outputSchema`. Other tools reply with one prose sentence.
 - Throw an `Error` with a full sentence for misuse, such as a missing argument. When failures are expected results, as network errors are for pi-web-search, return `{ error: { code, message } }` with `isError` so codemode scripts can handle them.
-- Tool rows follow [pi-better-ui](packages/pi-better-ui/README.md#tool-rows): no background, a status icon, the call line, and the output indented below it.
-  A tool that draws its own call line sets `renderShell: "self"`, starts the line with the status icon, pads it by `context.outputPad`, and indents its output by two more columns.
+- Tool rows follow [pi-better-ui](packages/pi-better-ui/README.md#tool-rows): no background, a status icon, the call line, and the output below it behind a `│` bar that ends in `╰`.
+  A tool that draws its own call line sets `renderShell: "self"`, starts the line with the status icon, and pads it by `context.outputPad`.
+  Its output goes below, behind a dim `│` in the icon's column, with `╰` on the row's last line.
 
 ## UI style
 
@@ -167,7 +168,7 @@ Give the editor the key first and take it only when the editor's display does no
 ## Tests
 
 - Write tests after the behavior is agreed, since early tests break while the design changes.
-- Unit tests live in `test/*.test.mjs` and run with `node --test`. Import TypeScript modules directly when they have no relative `.js` imports, and load others with `jiti`.
+- Unit tests live in `test/*.test.mjs` and run with `node --test`. Import TypeScript modules directly when they have no relative `.js` imports, parameter properties, or enums, which Node's type stripping rejects, and load others with `jiti`.
 - Terminal tests live in `test/terminal.mjs`. They run Pi's `dist/bundle/cli.js` in a private tmux server with `--offline` and fixtures under `test/fixtures/`, in both regular and fullscreen modes.
 - Shared helpers in `test/helpers.mjs` provide `until` and `assertKeyHints`.
 - Declare every package a test imports in the extension's `devDependencies`.
