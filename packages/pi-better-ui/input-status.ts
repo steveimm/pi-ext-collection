@@ -4,20 +4,17 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 /** Other extensions emit `{ key, text }` on this channel to show text in the input box's bottom border. Omit text to remove it. */
 export const INPUT_STATUS_CHANNEL = "pi-better-ui:input-status";
 
-const WIDGET_KEY = "pi-better-ui/input-status";
-
 type BorderRenderer = { renderBottomBorder(this: CustomEditor, width: number, hiddenLineCount: number): string };
 
-export function registerInputStatus(pi: ExtensionAPI): void {
+export function registerInputStatus(pi: ExtensionAPI, redraw: () => void): void {
 	const statuses = new Map<string, string>();
 	let theme: (() => Theme) | undefined;
-	let requestRender: (() => void) | undefined;
 	pi.events.on(INPUT_STATUS_CHANNEL, data => {
 		const { key, text } = (data ?? {}) as { key?: unknown; text?: unknown };
 		if (typeof key !== "string") return;
 		if (typeof text === "string" && text) statuses.set(key, text);
 		else statuses.delete(key);
-		requestRender?.();
+		redraw();
 	});
 
 	// Patching the class instead of replacing the editor keeps extensions that wrap Pi's editor, such as pi-background, working.
@@ -34,16 +31,9 @@ export function registerInputStatus(pi: ExtensionAPI): void {
 		if (ctx.mode !== "tui") return;
 		theme = () => ctx.ui.theme;
 		prototype.renderBottomBorder = renderBottomBorder;
-		// An empty widget gives access to the TUI, so a status emitted after the last frame still shows.
-		ctx.ui.setWidget(WIDGET_KEY, tui => {
-			requestRender = () => tui.requestRender();
-			return { render: () => [], invalidate() {} };
-		}, { placement: "belowEditor" });
 	});
-	pi.on("session_shutdown", (_event, ctx) => {
+	pi.on("session_shutdown", () => {
 		theme = undefined;
-		requestRender = undefined;
-		if (ctx.mode === "tui") ctx.ui.setWidget(WIDGET_KEY, undefined);
 		if (prototype.renderBottomBorder !== renderBottomBorder) return;
 		if (saved) Object.defineProperty(prototype, "renderBottomBorder", saved);
 		else delete (prototype as Partial<BorderRenderer>).renderBottomBorder;

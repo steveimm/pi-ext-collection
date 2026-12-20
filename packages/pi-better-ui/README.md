@@ -98,25 +98,32 @@ Timing works in fullscreen and regular modes.
 ## Tool rows
 
 Tool calls are drawn without the colored background.
-A status icon starts each row, and the tool's output follows behind a dim bar that closes on the row's last line:
+A status icon starts each row, the tool's output follows behind a dim bar, and a status line closes the row:
 
 ```text
 ● bash npm test
 │ PASS src/demo.test.ts
-╰ Elapsed 2.0s · alt+b send to background
+╰ Elapsed 2.0s · approved by user · alt+b send to background
 
 ✓ edit src/demo.ts
 │ -1 export const answer = 41;
-╰ +1 export const answer = 42;
+│ +1 export const answer = 42;
+╰ Took 0.0s · approved by classifier
 
 ✗ read src/missing.ts
-╰ ENOENT: no such file or directory
+│ ENOENT: no such file or directory
+╰ Took 0.0s · approved as read-only
 
 ✓ bg_process action="start" command="sleep 100" label="long sleep"
 │ {
 │   "id": "process-1",
-╰ ... (8 more lines, ctrl+o to expand)
+│ ... (8 more lines, ctrl+o to expand)
+╰ Took 0.0s
 ```
+
+The status line shows how long the call took, using the tool's own `Elapsed` or `Took` line when it has one, followed by notes from other extensions.
+[pi-permissions](../pi-permissions/README.md) adds how the call was approved.
+Notes are kept in memory, so rows redrawn after a resume or `/reload` show only the duration.
 
 | Icon | Meaning |
 | --- | --- |
@@ -129,6 +136,14 @@ Built-in tools keep Pi's wording and output.
 Tools without their own call line show every argument, one per line when expanded with **Ctrl+O**.
 Codemode shows its script and nested calls behind the same bar.
 Tools from other extensions that draw their own call line keep their own look.
+
+Other extensions add a note to a tool call's status line by emitting on Pi's event bus:
+
+```ts
+pi.events.emit("pi-better-ui:tool-note", { toolCallId: event.toolCallId, key: "my-extension", text: "approved by user" });
+```
+
+Emit again with the same key to change the note, or without `text` to remove it.
 
 ## Development
 

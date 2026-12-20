@@ -1,5 +1,5 @@
 import { keyHint, type ExtensionAPI, type Theme, type ToolRenderers } from "@earendil-works/pi-coding-agent";
-import { Box, Container, replaceControlCharacters, stripTerminalSequences, Text, type Component } from "@earendil-works/pi-tui";
+import { Box, Container, replaceControlCharacters, stripTerminalSequences, Text, visibleWidth, type Component } from "@earendil-works/pi-tui";
 
 type RenderCall = NonNullable<ToolRenderers["renderCall"]>;
 type RenderResult = NonNullable<ToolRenderers["renderResult"]>;
@@ -11,8 +11,20 @@ const SHELLS = new Set(["bash", "powershell"]);
 // Same limits as Pi's generic tool rows.
 const COLLAPSED_ARGS_CHARS = 100;
 const PREVIEW_LINES = 10;
+/** Other extensions emit `{ toolCallId, key, text }` on this channel to add a note to a tool call's status line. Omit text to remove it. */
+export const TOOL_NOTE_CHANNEL = "pi-better-ui:tool-note";
 
 type RowState = { result?: ResultRow };
+
+/** Pi's duration format for tool rows: 4.2s, then 1m 30s and 2h 3m 4s. */
+function formatDuration(ms: number): string {
+	const seconds = ms / 1000;
+	if (seconds < 60) return `${seconds.toFixed(1)}s`;
+	const total = Math.floor(seconds);
+	const minutes = Math.floor(total / 60);
+	if (minutes < 60) return `${minutes}m ${total % 60}s`;
+	return `${Math.floor(minutes / 60)}h ${minutes % 60}m ${total % 60}s`;
+}
 
 const isBlank = (line: string) => stripTerminalSequences(line).trim() === "";
 
@@ -45,6 +57,7 @@ class CallRow implements Component {
 		private readonly pad: string,
 		private readonly theme: Theme,
 		private readonly state: RowState,
+		private readonly notes: () => string,
 	) {}
 
 	render(width: number): string[] {
@@ -52,10 +65,13 @@ class CallRow implements Component {
 		const [first = "", ...rest] = this.header.render(inner);
 		const lines = [`${this.pad}${this.icon} ${first}`, ...rest.map(line => `${this.pad}  ${line}`)];
 		const body = this.body ? trimBlank(this.body.render(inner)) : [];
+		// Until a result arrives, the call ends the row, with the notes as its status line.
+		if (!this.state.result) {
+			const notes = this.notes();
+			return [...lines, ...barred(notes ? [...body, this.theme.fg("dim", notes)] : body, this.pad, this.theme)];
+		}
 		if (!body.length) return lines;
-		// The row's last line closes the bar, so the call closes it only while the result shows nothing.
-		const closes = !this.state.result || this.state.result.render(width).length === 0;
-		return [...lines, ...barred(body, this.pad, this.theme, closes)];
+		return [...lines, ...barred(body, this.pad, this.theme, this.state.result.render(width).length === 0)];
 	}
 
 	invalidate(): void {
@@ -63,12 +79,30 @@ class CallRow implements Component {
 	}
 }
 
-/** The tool's output below the call, behind the bar. */
+/** The tool's output behind the bar, ending in a status line with the duration and other extensions' notes. */
 class ResultRow implements Component {
-	constructor(readonly inner: Component, private readonly pad: string, private readonly theme: Theme) {}
+	constructor(
+		readonly inner: Component,
+		private readonly pad: string,
+		private readonly theme: Theme,
+		private readonly durationMs: number | undefined,
+		private readonly notes: () => string,
+	) {}
 
 	render(width: number): string[] {
-		return barred(trimBlank(this.inner.render(Math.max(1, width - this.pad.length - 2))), this.pad, this.theme);
+		const inner = Math.max(1, width - this.pad.length - 2);
+		const lines = trimBlank(this.inner.render(inner));
+		const notes = this.notes();
+		const last = lines.at(-1)?.trimEnd();
+		// Tools such as bash end with their own Elapsed or Took line, which becomes the status line.
+		if (last !== undefined && /^(Elapsed|Took) \d/.test(stripTerminalSequences(last).trim())) {
+			if (notes && visibleWidth(last) + visibleWidth(notes) + 3 <= inner) lines[lines.length - 1] = last + this.theme.fg("dim", ` · ${notes}`);
+			else if (notes) lines.push(this.theme.fg("dim", notes));
+		} else {
+			const status = [this.durationMs === undefined ? "" : `Took ${formatDuration(this.durationMs)}`, notes].filter(Boolean).join(" · ");
+			if (status) lines.push(this.theme.fg("dim", status));
+		}
+		return barred(lines, this.pad, this.theme);
 	}
 
 	invalidate(): void {
@@ -124,7 +158,21 @@ const previewResult: RenderResult = (result, options, theme) => {
 };
 
 /** Draws tool rows without a background: a status icon, the call line, and the tool's output below behind a │ bar. */
-export function registerToolRows(pi: ExtensionAPI): void {
+export function registerToolRows(pi: ExtensionAPI, redraw: () => void): void {
+	const notes = new Map<string, Map<string, string>>();
+	pi.events.on(TOOL_NOTE_CHANNEL, data => {
+		const { toolCallId, key, text } = (data ?? {}) as { toolCallId?: unknown; key?: unknown; text?: unknown };
+		if (typeof toolCallId !== "string" || typeof key !== "string") return;
+		const row = notes.get(toolCallId) ?? new Map<string, string>();
+		if (typeof text === "string" && text) row.set(key, text);
+		else row.delete(key);
+		if (row.size) notes.set(toolCallId, row);
+		else notes.delete(toolCallId);
+		redraw();
+	});
+	pi.on("session_shutdown", () => notes.clear());
+	const notesOf = (toolCallId: string) => () => [...(notes.get(toolCallId)?.values() ?? [])].join(" · ");
+
 	pi.registerToolRenderer((name, next) => {
 		const base = next();
 		if (base?.renderCall && !PI_TOOLS.has(name)) return base;
@@ -139,16 +187,17 @@ export function registerToolRows(pi: ExtensionAPI): void {
 				const icon = statusIcon(theme, context);
 				// Built-in call renderers also start the row's clock for the Elapsed line, so they always run.
 				const own = ownCall?.(args, theme, { ...context, lastComponent: SHELLS.has(name) ? undefined : unwrap(context.lastComponent) });
+				const rowNotes = notesOf(context.toolCallId);
 				if (own instanceof Box || own instanceof Container) {
-					return new CallRow(own, boxPart(own, "header"), boxPart(own, "body"), icon, pad, theme, context.state);
+					return new CallRow(own, boxPart(own, "header"), boxPart(own, "body"), icon, pad, theme, context.state, rowNotes);
 				}
 				const line = SHELLS.has(name) ? new Text(shellText(name, args, theme), 0, 0)
 					: own ?? new Text(argsText(name, args, theme, context.expanded), 0, 0);
-				return new CallRow(line, line, undefined, icon, pad, theme, context.state);
+				return new CallRow(line, line, undefined, icon, pad, theme, context.state, rowNotes);
 			},
 			renderResult(result, options, theme, context) {
 				const own = ownResult(result, options, theme, { ...context, lastComponent: unwrap(context.lastComponent) });
-				const row = new ResultRow(own, " ".repeat(context.outputPad), theme);
+				const row = new ResultRow(own, " ".repeat(context.outputPad), theme, context.durationMs, notesOf(context.toolCallId));
 				(context.state as RowState).result = row;
 				return row;
 			},
