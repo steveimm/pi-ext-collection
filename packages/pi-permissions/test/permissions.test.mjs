@@ -24,7 +24,8 @@ function load(t, settings) {
 		delete process.env.PI_CODING_AGENT_DIR;
 		rmSync(dir, { recursive: true, force: true });
 	});
-	if (settings) writeFileSync(join(dir, "pi-permissions.json"), JSON.stringify(settings));
+	if (typeof settings === "string") writeFileSync(join(dir, "pi-permissions.json"), settings);
+	else if (settings) writeFileSync(join(dir, "pi-permissions.json"), JSON.stringify(settings));
 	const handlers = new Map();
 	const commands = new Map();
 	const statuses = [];
@@ -166,6 +167,15 @@ test("unreadable or invalid settings fall back to yolo", async t => {
 	assert.equal(extension.statuses.at(-1).text, "yolo mode");
 	assert.equal(await extension.call(bash("ls"), ctx), undefined);
 	assert.equal(prompts.length, 0);
+});
+
+test("a null or array settings file falls back to yolo instead of crashing load", async t => {
+	for (const raw of ["null", "[]", "42"]) {
+		const extension = load(t, raw);
+		const { ctx } = context();
+		extension.start(ctx);
+		assert.equal(extension.statuses.at(-1).text, "yolo mode");
+	}
 });
 
 test("classification uses low thinking and a JSON schema for chat completions, retrying once without the schema", async () => {

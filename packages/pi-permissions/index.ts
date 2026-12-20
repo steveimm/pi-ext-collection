@@ -1,6 +1,8 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAgentDir, type ExtensionAPI, type ExtensionContext, type ToolCallEvent, type ToolCallEventResult } from "@earendil-works/pi-coding-agent";
+import {
+	getAgentDir, type ExtensionAPI, type ExtensionContext, type ToolCallEvent, type ToolCallEventResult,
+} from "@earendil-works/pi-coding-agent";
 import { classify, type Verdict } from "./classifier.js";
 
 type Mode = "yolo" | "manual" | "auto";
@@ -17,7 +19,8 @@ const settingsPath = () => join(getAgentDir(), "pi-permissions.json");
 function loadSettings(): Settings {
 	let saved: Partial<Settings> = {};
 	try {
-		saved = JSON.parse(readFileSync(settingsPath(), "utf8"));
+		const parsed: unknown = JSON.parse(readFileSync(settingsPath(), "utf8"));
+		if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) saved = parsed as Partial<Settings>;
 	} catch {
 		// A missing or unreadable file means the defaults.
 	}
@@ -37,10 +40,19 @@ export default function (pi: ExtensionAPI) {
 
 	// pi-better-ui shows this in the input box's bottom border.
 	const showStatus = () => pi.events.emit("pi-better-ui:input-status", { key: "pi-permissions", text: `${settings.mode} mode` });
-	function save(next: Settings) {
+	function save(next: Settings, ctx: ExtensionContext): boolean {
+		try {
+			const path = settingsPath();
+			const temporary = `${path}.tmp-${process.pid}`;
+			writeFileSync(temporary, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+			renameSync(temporary, path);
+		} catch (error) {
+			ctx.ui.notify(`Could not save permissions: ${error instanceof Error ? error.message : String(error)}`, "error");
+			return false;
+		}
 		settings = next;
-		writeFileSync(settingsPath(), `${JSON.stringify(settings, null, 2)}\n`);
 		showStatus();
+		return true;
 	}
 
 	// pi-better-ui shows the decision on the tool call's row.
@@ -92,8 +104,7 @@ export default function (pi: ExtensionAPI) {
 
 			const mode = (Object.keys(MODES) as Mode[]).find(name => choice.startsWith(`${name}:`));
 			if (mode) {
-				save({ ...settings, mode });
-				ctx.ui.notify(`Permissions: ${mode}`, "info");
+				if (save({ ...settings, mode }, ctx)) ctx.ui.notify(`Permissions: ${mode}`, "info");
 				return;
 			}
 
@@ -101,8 +112,10 @@ export default function (pi: ExtensionAPI) {
 			const picked = await ctx.ui.select("Auto mode classifier", ["Session model", ...available.map(model => `${model.provider}/${model.id}`)]);
 			if (!picked) return;
 			const model = available.find(candidate => `${candidate.provider}/${candidate.id}` === picked);
-			save(model ? { mode: settings.mode, classifier: { provider: model.provider, id: model.id } } : { mode: settings.mode });
-			ctx.ui.notify(`Auto mode classifier: ${picked}`, "info");
+			const next: Settings = model
+				? { mode: settings.mode, classifier: { provider: model.provider, id: model.id } }
+				: { mode: settings.mode };
+			if (save(next, ctx)) ctx.ui.notify(`Auto mode classifier: ${picked}`, "info");
 		},
 	});
 }
