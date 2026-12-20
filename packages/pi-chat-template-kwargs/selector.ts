@@ -12,7 +12,7 @@ export type OverrideSelectorOptions = {
 	remove: (value: string) => void;
 };
 
-const PLACEHOLDER = 'Type the override as a JSON object, such as {"reasoning_strength": "low"}';
+const PLACEHOLDER = "Type the override as a JSON object, such as {\"reasoning_strength\": \"low\"}";
 
 /** Draws dialog lines inside a rounded border, like the other extensions' dialogs. */
 function frame(lines: readonly string[], width: number, theme: Theme): string[] {

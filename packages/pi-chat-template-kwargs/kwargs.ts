@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
@@ -31,5 +31,7 @@ export function loadOverrides(): Record<string, unknown>[] {
 }
 
 export function saveOverrides(overrides: Record<string, unknown>[]): void {
-	writeFileSync(OVERRIDES_FILE_PATH, `${JSON.stringify(overrides, null, "\t")}\n`, "utf8");
+	const temporary = `${OVERRIDES_FILE_PATH}.tmp-${process.pid}`;
+	writeFileSync(temporary, `${JSON.stringify(overrides, null, "\t")}\n`, { mode: 0o600 });
+	renameSync(temporary, OVERRIDES_FILE_PATH);
 }

@@ -39,7 +39,6 @@ export default function (pi: ExtensionAPI) {
 	// The factory re-runs for every runtime, so the enabled items reset per session and the saved
 	// list must be reloaded here instead of only at startup.
 	pi.on("session_start", (_event, ctx) => {
-		syncStatus();
 		try {
 			overrides = loadOverrides();
 			loadError = undefined;
@@ -47,6 +46,7 @@ export default function (pi: ExtensionAPI) {
 			loadError = err instanceof Error ? err.message : String(err);
 			ctx.ui.notify(`Failed to load ${OVERRIDES_FILE_PATH}: ${loadError}`, "error");
 		}
+		syncStatus();
 	});
 
 	pi.on("before_provider_request", (event, ctx) => {
@@ -68,8 +68,12 @@ export default function (pi: ExtensionAPI) {
 		}
 		if (!isKwargs(parsed)) return "The override must be a JSON object.";
 		if (overrides.some(override => canonicalize(override) === canonicalize(parsed))) return "This override already exists.";
-		saveOverrides([...overrides, parsed]);
-		overrides = loadOverrides();
+		try {
+			saveOverrides([...overrides, parsed]);
+			overrides = loadOverrides();
+		} catch (err) {
+			return `Could not save the override: ${err instanceof Error ? err.message : String(err)}`;
+		}
 		ctx.ui.notify(`Saved chat_template_kwargs override ${JSON.stringify(parsed)} to ${OVERRIDES_FILE_PATH}`, "info");
 		return undefined;
 	}
@@ -79,8 +83,13 @@ export default function (pi: ExtensionAPI) {
 		if (!target) return;
 		const json = JSON.stringify(target);
 		const key = canonicalize(target);
-		saveOverrides(overrides.filter(override => canonicalize(override) !== key));
-		overrides = loadOverrides();
+		try {
+			saveOverrides(overrides.filter(override => canonicalize(override) !== key));
+			overrides = loadOverrides();
+		} catch (err) {
+			ctx.ui.notify(`Could not delete the override: ${err instanceof Error ? err.message : String(err)}`, "error");
+			return;
+		}
 		enabledKeys.delete(key);
 		syncStatus();
 		ctx.ui.notify(`Deleted chat_template_kwargs override ${json} from ${OVERRIDES_FILE_PATH}`, "info");

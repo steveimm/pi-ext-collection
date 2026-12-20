@@ -34,7 +34,8 @@ Enabled overrides are marked `●` and disabled ones `○`.
 With nothing enabled, the preview shows `{}` and no override is active.
 With [pi-better-ui](../pi-better-ui/README.md), the active override appears in the input box border as `ctk: {...}`.
 
-Pass an override as an argument to make it the only active one.
+Pass a previously saved override as an argument to make it the only active one.
+Unsaved JSON is rejected as an unknown override; create it first with **n** in the list.
 This also works outside TUI mode.
 
 ```text
