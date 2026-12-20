@@ -1,6 +1,6 @@
 # @steveimm/pi-background
 
-Run shell commands, condition checks, and reminders in the background while continuing to chat with Pi.
+A [Pi](https://github.com/earendil-works/pi) extension that runs shell commands, condition checks, and reminders in the background while you keep chatting.
 Completion and watcher notifications start a follow-up turn so the agent can act on them.
 
 ## Install
@@ -9,14 +9,7 @@ Completion and watcher notifications start a follow-up turn so the agent can act
 pi install npm:@steveimm/pi-background
 ```
 
-For local development, run from the repository root:
-
-```bash
-npm ci
-pi -e ./packages/pi-background
-```
-
-Use Pi 1.10.0 or newer.
+Requires Pi 1.10.0 or later.
 Install globally or use `-e` so the extension stays loaded when you change directories.
 
 ## View and stop tasks
@@ -30,35 +23,35 @@ Active task counts appear between token usage and the model name in Pi's bottom 
 The indicator disappears when no tasks remain.
 It uses Pi's standard editor and footer.
 
-Open the task list with `/bg`, or press Down when it no longer moves the cursor or advances message history.
-Down highlights the indicator, and Enter opens the same dialog.
-Up or esc returns from the indicator to your draft.
+Open the task list with `/bg`, or press **Down** when it no longer moves the cursor or advances message history.
+**Down** highlights the indicator, and **Enter** opens the same dialog.
+**Up** or **Esc** returns from the indicator to your draft.
 History navigation, multiline input, and autocomplete keep their normal behavior.
 
 In the task dialog:
 
 | Key | Action |
 | --- | --- |
-| **Up / Down** | Select a task in the list, or scroll its details. |
+| **Up**/**Down** | Select a task in the list, or scroll its details. |
 | **Enter** | Open the selected task's details. |
-| **Page Up / Page Down** | Scroll a page in the detail view. |
+| **Page Up**/**Page Down** | Scroll a page in the detail view. |
 | **x** | Stop the selected process and its children, or delete the selected watcher. |
-| **esc** | Return from details to the list. From the list, close the dialog. |
+| **Esc** | Return from details to the list. From the list, close the dialog. |
 
 The list updates as tasks finish or are removed.
 Details show the task's status, command or reminder instruction, working directory, recent output, and log path.
 Watcher details also show the mode and interval.
 An open detail view stays available when its task finishes or is removed.
-Hints show the keys in bold, such as **x** kill selected task and **esc** close.
+The hint line at the bottom of the dialog reads `↑/↓ select · enter details · x stop · esc close`.
 
 ## Background a running Bash command
 
 Press **Alt+B** while the agent's Bash command is running to move it to the background.
-The eligible command shows **alt+b** send to background beside its elapsed time, or below it on narrow terminals.
-Pi displays the key as **option+b** on macOS.
+The eligible command shows `alt+b send to background` beside its elapsed time, or below it on narrow terminals.
+On macOS, press **Option+B**, and the hint shows `option+b`.
 For commands inside codemode, the hint appears beside the script's elapsed time.
 With parallel commands, the hint follows the most recently started foreground command and disappears when none remain.
-When no foreground command is running, Alt+B retains Pi's word-left behavior.
+When no foreground command is running, **Alt+B** keeps Pi's word-left behavior.
 The shortcut selects the most recently started foreground Bash command.
 The result tells the agent that the user moved the command to the background.
 
@@ -187,8 +180,9 @@ Tasks do not resume after restarting Pi.
 From the repository root:
 
 ```bash
-npm run check
+npm run check --workspace=packages/pi-background
 npm test --workspace=packages/pi-background
+pi -e ./packages/pi-background
 ```
 
 The default tests run local shell commands and use a local provider without model requests.
@@ -200,7 +194,7 @@ The terminal suite requires tmux and checks both regular and fullscreen modes:
 npm run test:terminal --workspace=packages/pi-background
 ```
 
-It covers Alt+B, the centered indicator, history and draft preservation, autocomplete, reload, task details, and the `x` and esc controls.
+It covers **Alt+B**, the centered indicator, history and draft preservation, autocomplete, reload, task details, and the **x** and **Esc** keys.
 
 The optional GPT test uses your Pi authentication and makes model requests:
 

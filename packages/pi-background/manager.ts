@@ -190,7 +190,7 @@ export class BackgroundManager {
 			try {
 				rmSync(previous, { recursive: true });
 			} catch {
-				return `Logs moved to ${directory}, but the old copy could not be removed from ${previous}.`;
+				return `Logs moved to ${directory}, but the old copy could not be removed from ${previous}`;
 			}
 		}
 	}

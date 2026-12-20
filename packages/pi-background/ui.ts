@@ -1,8 +1,27 @@
-import { getSelectListTheme, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { matchesKey, replaceControlCharacters, SelectList, stripTerminalSequences, Text } from "@earendil-works/pi-tui";
-import type { BackgroundManager } from "./manager.js";
+import { getSelectListTheme, type ExtensionContext, type Theme } from "@earendil-works/pi-coding-agent";
+import { Container, matchesKey, replaceControlCharacters, SelectList, stripTerminalSequences, Text, truncateToWidth } from "@earendil-works/pi-tui";
+import type { BackgroundEvent, BackgroundManager } from "./manager.js";
 
 const ARROWS: Record<string, string> = { up: "↑", down: "↓" };
+const EVENT_ICONS: Record<string, ["success" | "error", string]> = {
+	completed: ["success", "✓"], matched: ["success", "✓"], failed: ["error", "✗"], check_failed: ["error", "✗"],
+};
+const plainText = (value: string) => stripTerminalSequences(value).split("\n").map(replaceControlCharacters).join("\n");
+
+/** One line per background update, like pi-subagent's results. Expanded, each shows its error or output. */
+export function renderUpdates(events: BackgroundEvent[], expanded: boolean, pad: number, theme: Theme): Container {
+	const box = new Container();
+	for (const event of events) {
+		const [color, glyph] = EVENT_ICONS[event.event] ?? ["accent", "●"];
+		const name = plainText(event.label || event.command || event.instruction || event.id).replace(/\s+/g, " ");
+		const exit = event.exit_code === null ? "" : ` · exit ${event.exit_code}`;
+		const status = theme.fg("dim", `${event.event.replace("_", " ")}${exit}`);
+		box.addChild(new Text(`${theme.fg(color, glyph)} ${event.kind === "process" ? "Background process" : "Watcher"} ${theme.bold(name)} ${status}`, pad, 0));
+		const body = event.error ?? event.output.trimEnd();
+		if (expanded && body) box.addChild(new Text(theme.fg("toolOutput", plainText(body)), pad + 2, 0));
+	}
+	return box;
+}
 
 export function activeTasks(manager: BackgroundManager) {
 	return [
@@ -15,6 +34,17 @@ export function counts(tasks: ReturnType<typeof activeTasks>): string {
 	const processes = tasks.filter(task => task.kind === "process").length;
 	const watchers = tasks.length - processes;
 	return `${processes} background ${processes === 1 ? "process" : "processes"}, ${watchers} ${watchers === 1 ? "watcher" : "watchers"}`;
+}
+
+/** Draws dialog lines inside a rounded border, like the other extensions' dialogs. */
+function frame(lines: readonly string[], width: number, theme: Theme): string[] {
+	const inner = Math.max(1, width - 4);
+	const border = (text: string) => theme.fg("border", text);
+	return [
+		border(`╭${"─".repeat(Math.max(0, width - 2))}╮`),
+		...lines.map(line => `${border("│")} ${truncateToWidth(line, inner, "…", true)} ${border("│")}`),
+		border(`╰${"─".repeat(Math.max(0, width - 2))}╯`),
+	];
 }
 
 export async function showBackgroundTasks(manager: BackgroundManager, ctx: ExtensionContext): Promise<void> {
@@ -31,10 +61,10 @@ export async function showBackgroundTasks(manager: BackgroundManager, ctx: Exten
 		let busy = false;
 		let disposed = false;
 		let message = "";
-		const title = new Text("", 1, 1);
-		const hint = new Text("", 1, 1);
-		const feedback = new Text("", 1, 0);
-		const detailBody = new Text("", 1, 0);
+		const title = new Text("", 0, 0);
+		const hint = new Text("", 0, 0);
+		const feedback = new Text("", 0, 0);
+		const detailBody = new Text("", 0, 0);
 		const keyHint = (key: string, action: string) => theme.style(key, { fg: "text", bold: true }) + theme.fg("dim", ` ${action}`);
 		const plain = (value: unknown) => stripTerminalSequences(String(value)).split("\n").map(replaceControlCharacters).join("\n");
 
@@ -90,7 +120,7 @@ export async function showBackgroundTasks(manager: BackgroundManager, ctx: Exten
 			tasks = activeTasks(manager);
 			if (detail) detail = tasks.find(task => task.id === detail?.id) ?? detail;
 			const heading = detail ? `${detail.kind === "process" ? "Process" : "Watcher"}: ${detail.label || detail.id}` : counts(tasks);
-			title.setText(theme.fg("accent", replaceControlCharacters(plain(heading))));
+			title.setText(theme.fg("accent", theme.bold(replaceControlCharacters(plain(heading)))));
 			list = new SelectList(tasks.map(task => {
 				const name = task.label || task.command || (task.kind === "watcher" ? task.instruction : "") || task.id;
 				const kind = task.kind === "process" ? "Process" : `Watcher (${task.mode})`;
@@ -109,7 +139,7 @@ export async function showBackgroundTasks(manager: BackgroundManager, ctx: Exten
 				const navigation = [...arrows("tui.select.up"), ...arrows("tui.select.down")].join("/");
 				actions.push(keyHint(navigation, detail ? "scroll" : "select"));
 				if (!detail) actions.push(keyHint(keys.getKeys("tui.select.confirm").join("/"), "details"));
-				if (!detail || tasks.some(task => task.id === detail?.id)) actions.push(keyHint("x", "kill selected task"));
+				if (!detail || tasks.some(task => task.id === detail?.id)) actions.push(keyHint("x", "stop"));
 			}
 			actions.push(keyHint("esc", detail ? "back" : "close"));
 			hint.setText(actions.join(" · "));
@@ -122,21 +152,23 @@ export async function showBackgroundTasks(manager: BackgroundManager, ctx: Exten
 		return {
 			capturesViewportInput: true,
 			render(width: number) {
-				const heading = title.render(width);
-				const hints = hint.render(width);
-				const messages = message ? feedback.render(width) : [];
+				const inner = Math.max(1, width - 4);
+				const heading = title.render(inner);
+				const hints = hint.render(inner);
+				const messages = message ? feedback.render(inner) : [];
 				let body: readonly string[];
 				if (detail) {
 					detailBody.setText(detailText(detail));
-					const lines = detailBody.render(width);
-					detailHeight = Math.max(1, Math.min(20, tui.terminal.rows - heading.length - hints.length - messages.length - 6));
+					const lines = detailBody.render(inner);
+					// Leave room for the border, the divider, and Pi's status row.
+					detailHeight = Math.max(1, Math.min(20, tui.terminal.rows - heading.length - hints.length - messages.length - 9));
 					detailOffset = Math.max(0, Math.min(detailOffset, lines.length - detailHeight));
 					body = lines.slice(detailOffset, detailOffset + detailHeight);
-					if (lines.length > detailHeight) body = [...body, theme.fg("dim", ` ${detailOffset + 1}-${detailOffset + body.length}/${lines.length}`)];
+					if (lines.length > detailHeight) body = [...body, theme.fg("dim", `${detailOffset + 1}-${detailOffset + body.length}/${lines.length}`)];
 				} else {
-					body = tasks.length ? list.render(width) : new Text("No active background tasks.", 1, 0).render(width);
+					body = tasks.length ? list.render(inner) : new Text("No active background tasks.", 0, 0).render(inner);
 				}
-				return [...heading, ...body, ...hints, ...messages];
+				return frame([...heading, ...body, theme.fg("dim", "─".repeat(inner)), ...messages, ...hints], width, theme);
 			},
 			handleInput(data: string) {
 				if (matchesKey(data, "escape")) {

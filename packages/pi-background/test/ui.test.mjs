@@ -68,7 +68,7 @@ test("Enter opens process and watcher details, and esc returns to the selected l
 	assert.match(ui.text(), /Status: running/);
 	assert.match(ui.text(), /Command: run-the-build/);
 	assert(ui.text().includes(cwd));
-	assert.match(ui.text(), /Recent output\s+working/);
+	assert.match(ui.text(), /Recent output[\s│]+working/);
 	assert.match(ui.text(), /esc back/);
 	assert(!ui.isClosed());
 	ui.press("\x1b");
@@ -97,7 +97,7 @@ test("x stops a process from its detail view without closing it", async t => {
 	await until(() => ui.text().includes("Process stopped."));
 	assert(signal.aborted);
 	assert.match(ui.text(), /Status: stopped/);
-	assert.doesNotMatch(ui.text(), /x kill selected task/);
+	assert.doesNotMatch(ui.text(), /x stop/);
 	assert(!ui.isClosed());
 	ui.press("\x1b");
 	assert.match(ui.text(), /No active background tasks\./);
@@ -132,7 +132,7 @@ test("a watcher removed while details are open becomes inactive and esc still re
 	ui.press("\r");
 	await manager.deleteWatcher(watcher.id);
 	assert.match(ui.text(), /Status: inactive/);
-	assert.doesNotMatch(ui.text(), /x kill selected task/);
+	assert.doesNotMatch(ui.text(), /x stop/);
 	ui.press("\x1b");
 	assert.match(ui.text(), /No active background tasks\./);
 	assert(!ui.isClosed());

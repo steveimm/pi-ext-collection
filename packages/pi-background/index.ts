@@ -10,13 +10,13 @@ import {
 	type BashToolOptions,
 	type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
-import { Type } from "typebox";
 import { matchesKey } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
 import { createManagedBash } from "./foreground.js";
 import { registerBackgroundHint } from "./hint.js";
 import { attachBackgroundStatus } from "./status.js";
-import { showBackgroundTasks } from "./ui.js";
-import { BackgroundManager, expandHome, resolveDirectory, type CommandOptions } from "./manager.js";
+import { renderUpdates, showBackgroundTasks } from "./ui.js";
+import { BackgroundManager, expandHome, resolveDirectory, type BackgroundEvent, type CommandOptions } from "./manager.js";
 
 const stateKey = Symbol.for("@steveimm/pi-background/managers");
 const shared = globalThis as typeof globalThis & { [stateKey]?: Map<string, BackgroundManager> };
@@ -176,6 +176,9 @@ export default function (pi: ExtensionAPI) {
 		}
 		manager = undefined;
 	});
+
+	pi.registerMessageRenderer<{ events?: BackgroundEvent[] }>("pi-background", (message, options, theme) =>
+		message.details?.events ? renderUpdates(message.details.events, options.expanded, options.outputPad, theme) : undefined);
 
 	pi.registerCommand("bg", {
 		description: "List and stop background processes and watchers",
