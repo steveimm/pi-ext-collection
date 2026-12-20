@@ -133,6 +133,7 @@ Notes are kept in memory, so rows redrawn after a resume or `/reload` show only 
 | `✗` | Failed |
 
 Built-in tools keep Pi's wording and output.
+Shell commands longer than 10 lines are cut short until expanded with **Ctrl+O**, like tool output.
 Tools without their own call line show every argument, one per line when expanded with **Ctrl+O**.
 Codemode shows its script and nested calls behind the same bar.
 Write shows the file content behind the same bar.

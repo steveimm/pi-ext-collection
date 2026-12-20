@@ -13,6 +13,8 @@ const SHELLS = new Set(["bash", "powershell"]);
 // Same limits as Pi's generic tool rows.
 const COLLAPSED_ARGS_CHARS = 100;
 const PREVIEW_LINES = 10;
+// Collapsed shell commands, like Pi's codemode scripts and write content.
+const COMMAND_PREVIEW_LINES = 10;
 /** Other extensions emit `{ toolCallId, key, text }` on this channel to add a note to a tool call's status line. Omit text to remove it. */
 export const TOOL_NOTE_CHANNEL = "pi-better-ui:tool-note";
 
@@ -132,11 +134,15 @@ function statusIcon(theme: Theme, context: Context): string {
 	return context.executionStarted ? theme.fg("accent", "●") : theme.fg("dim", "○");
 }
 
-function shellText(name: string, rawArgs: unknown, theme: Theme): string {
+function shellText(name: string, rawArgs: unknown, theme: Theme, expanded: boolean): string {
 	const args = rawArgs as { command?: unknown; timeout?: unknown } | undefined;
 	const command = typeof args?.command === "string" && args.command ? args.command : "...";
 	const timeout = args?.timeout ? theme.fg("muted", ` (timeout ${args.timeout}s)`) : "";
-	return theme.fg("toolTitle", theme.bold(`${name} ${command}`)) + timeout;
+	const lines = command.split("\n");
+	const shown = expanded ? lines : lines.slice(0, COMMAND_PREVIEW_LINES);
+	const text = theme.fg("toolTitle", theme.bold(`${name} ${shown.join("\n")}`)) + timeout;
+	if (shown.length === lines.length) return text;
+	return `${text}\n${theme.fg("muted", `... (${lines.length - shown.length} more lines,`)} ${keyHint("app.tools.expand", "to expand")}${theme.fg("muted", ")")}`;
 }
 
 /** Pi's generic call header: every argument as key=value, or one per line when expanded. */
@@ -207,7 +213,7 @@ export function registerToolRows(pi: ExtensionAPI, redraw: () => void): void {
 				if (own && !SHELLS.has(name)) {
 					return new CallRow(own, textPart(own, "header"), textPart(own, "body"), icon, pad, theme, context.state, rowNotes);
 				}
-				const line = SHELLS.has(name) ? new Text(shellText(name, args, theme), 0, 0) : new Text(argsText(name, args, theme, context.expanded), 0, 0);
+				const line = SHELLS.has(name) ? new Text(shellText(name, args, theme, context.expanded), 0, 0) : new Text(argsText(name, args, theme, context.expanded), 0, 0);
 				return new CallRow(line, line, undefined, icon, pad, theme, context.state, rowNotes);
 			},
 			renderResult(result, options, theme, context) {
