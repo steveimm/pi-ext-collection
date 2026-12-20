@@ -18,31 +18,31 @@ import { attachBackgroundStatus } from "./status.js";
 import { renderUpdates, showBackgroundTasks } from "./ui.js";
 import { BackgroundManager, expandHome, resolveDirectory, type BackgroundEvent, type CommandOptions } from "./manager.js";
 
-const stateKey = Symbol.for("@steveimm/pi-background/managers");
-const shared = globalThis as typeof globalThis & { [stateKey]?: Map<string, BackgroundManager> };
-const managers = shared[stateKey] ??= new Map();
+const STATE_KEY = Symbol.for("@steveimm/pi-background/managers");
+const shared = globalThis as typeof globalThis & { [STATE_KEY]?: Map<string, BackgroundManager> };
+const managers = shared[STATE_KEY] ??= new Map();
 
-const shellCommand = Type.String({ description: "Noninteractive shell command. Do not add & to background it.", minLength: 1 });
-const commandFields = {
-	command: Type.Optional(shellCommand),
+const SHELL_COMMAND = Type.String({ description: "Noninteractive shell command. Do not add & to background it.", minLength: 1 });
+const COMMAND_FIELDS = {
+	command: Type.Optional(SHELL_COMMAND),
 	cwd: Type.Optional(Type.String({ description: "Working directory, relative to the current session by default." })),
 	label: Type.Optional(Type.String({ description: "Short description of the work." })),
 	instruction: Type.Optional(Type.String({ description: "What to do when this process finishes or this watcher notifies you. Keep it brief." })),
-	timeout_seconds: Type.Optional(Type.Number({ minimum: 1, maximum: 2147483 })),
+	timeout_seconds: Type.Optional(Type.Number({ minimum: 1, maximum: 2147483, description: "Timeout in seconds." })),
 };
 
-const taskOutputFields = {
+const TASK_OUTPUT_FIELDS = {
 	id: Type.String(), command: Type.String(), cwd: Type.String(), label: Type.Optional(Type.String()),
 };
-const watcherMode = Type.Union([Type.Literal("until_success"), Type.Literal("on_change"), Type.Literal("interval")]);
-const watcherInterval = Type.Number({ minimum: 1, maximum: 86400,
+const WATCHER_MODE = Type.Union([Type.Literal("until_success"), Type.Literal("on_change"), Type.Literal("interval")]);
+const WATCHER_INTERVAL = Type.Number({ minimum: 1, maximum: 86400,
 	description: "Delay in seconds between reminders or checks. Shell checks default to 30 seconds.",
 });
-const watcherInstruction = Type.String({ minLength: 1,
+const WATCHER_INSTRUCTION = Type.String({ minLength: 1,
 	description: "What to remind the user about or do when notified. Keep it brief.",
 });
-const processOutput = Type.Object({
-	...taskOutputFields,
+const PROCESS_OUTPUT = Type.Object({
+	...TASK_OUTPUT_FIELDS,
 	status: Type.Union([Type.Literal("running"), Type.Literal("completed"), Type.Literal("failed"), Type.Literal("stopped")]),
 	background: Type.Boolean(),
 	exit_code: Type.Union([Type.Integer(), Type.Null()]), error: Type.Optional(Type.String()),
@@ -50,10 +50,10 @@ const processOutput = Type.Object({
 	log_path: Type.String(), log_truncated: Type.Boolean(), output: Type.Optional(Type.String()), message: Type.Optional(Type.String()),
 	output_truncated: Type.Optional(Type.Boolean()),
 });
-const watcherOutput = Type.Object({
-	...taskOutputFields,
+const WATCHER_OUTPUT = Type.Object({
+	...TASK_OUTPUT_FIELDS,
 	command: Type.Optional(Type.String()), instruction: Type.Optional(Type.String()),
-	mode: watcherMode, interval_seconds: Type.Number(),
+	mode: WATCHER_MODE, interval_seconds: Type.Number(),
 	last_check: Type.Optional(Type.String()), last_exit_code: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
 	last_error: Type.Optional(Type.String()), output: Type.Optional(Type.String()),
 	log_path: Type.Optional(Type.String()), log_truncated: Type.Optional(Type.Boolean()),
@@ -107,6 +107,10 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.on("session_start", (_event, ctx) => {
+		removeStatus?.();
+		removeStatus = undefined;
+		removeInputHandler?.();
+		removeInputHandler = undefined;
 		sessionId = ctx.sessionManager.getSessionId();
 		const sessionFile = ctx.sessionManager.getSessionFile();
 		temporaryLogDirectory = sessionFile ? undefined : join(tmpdir(), `pi-session-${process.pid}-${encodeURIComponent(sessionId)}.bg`);
@@ -207,9 +211,9 @@ In codemode, await the start call to obtain its ID. Once it returns, the process
 		parameters: Type.Object({
 			action: Type.Union([Type.Literal("start"), Type.Literal("list"), Type.Literal("read"), Type.Literal("stop")]),
 			id: Type.Optional(Type.String({ description: "Process ID returned by start." })),
-			...commandFields,
+			...COMMAND_FIELDS,
 		}),
-		outputSchema: Type.Union([processOutput, Type.Array(processOutput)]),
+		outputSchema: Type.Union([PROCESS_OUTPUT, Type.Array(PROCESS_OUTPUT)]),
 		async execute(_callId, params, signal, _onUpdate, ctx) {
 			if (signal?.aborted) throw new Error("The tool call was cancelled.");
 			const tasks = current();
@@ -243,23 +247,25 @@ Shell checks default to 30 seconds between checks and a 10-second timeout per ch
 Notifications include the saved instruction and start a follow-up turn when the agent is idle. Delete active watchers when their goal or task is finished.`,
 		parameters: Type.Union([
 			Type.Object({
-				...commandFields,
+				...COMMAND_FIELDS,
 				action: Type.Literal("create"),
 				mode: Type.Union([Type.Literal("until_success"), Type.Literal("on_change")]),
-				command: shellCommand,
-				interval_seconds: Type.Optional(watcherInterval),
-				instruction: Type.Optional(watcherInstruction),
+				command: SHELL_COMMAND,
+				interval_seconds: Type.Optional(WATCHER_INTERVAL),
+				instruction: Type.Optional(WATCHER_INSTRUCTION),
 			}, { additionalProperties: false }),
 			Type.Object({
 				action: Type.Literal("create"), mode: Type.Literal("interval"),
-				interval_seconds: watcherInterval, instruction: watcherInstruction, label: commandFields.label,
+				interval_seconds: WATCHER_INTERVAL, instruction: WATCHER_INSTRUCTION, label: COMMAND_FIELDS.label,
 			}, { additionalProperties: false }),
 			Type.Object({ action: Type.Literal("list") }, { additionalProperties: false }),
 			Type.Object({
 				action: Type.Literal("delete"), id: Type.String({ minLength: 1, description: "Watcher ID returned by create." }),
 			}, { additionalProperties: false }),
 		], { type: "object" }),
-		outputSchema: Type.Union([watcherOutput, Type.Array(watcherOutput), Type.Object({ id: Type.String(), deleted: Type.Literal(true) })]),
+		outputSchema: Type.Union([
+			WATCHER_OUTPUT, Type.Array(WATCHER_OUTPUT), Type.Object({ id: Type.String(), deleted: Type.Literal(true) }),
+		]),
 		async execute(_callId, params, signal, _onUpdate, ctx) {
 			if (signal?.aborted) throw new Error("The tool call was cancelled.");
 			const tasks = current();

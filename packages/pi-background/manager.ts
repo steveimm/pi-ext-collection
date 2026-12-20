@@ -210,7 +210,11 @@ export class BackgroundManager {
 		if (this.disposed || !this.target || this.flushTimer || this.pending.size === 0) return;
 		this.flushTimer = setTimeout(() => {
 			this.flushTimer = undefined;
-			if (!this.target?.isIdle()) return;
+			if (!this.target?.isIdle()) {
+				this.flushTimer = setTimeout(() => { this.flushTimer = undefined; this.requestDelivery(); }, 1000);
+				this.flushTimer.unref();
+				return;
+			}
 			const events = [...this.pending.values()].slice(0, 8).map(event => {
 				if (event.kind !== "watcher") return event;
 				const watcher = this.watchers.get(event.id);

@@ -1,5 +1,7 @@
 import { getSelectListTheme, type ExtensionContext, type Theme } from "@earendil-works/pi-coding-agent";
-import { Container, matchesKey, replaceControlCharacters, SelectList, stripTerminalSequences, Text, truncateToWidth, type Component } from "@earendil-works/pi-tui";
+import {
+	Container, matchesKey, replaceControlCharacters, SelectList, stripTerminalSequences, Text, truncateToWidth, type Component,
+} from "@earendil-works/pi-tui";
 import type { BackgroundEvent, BackgroundManager } from "./manager.js";
 
 const ARROWS: Record<string, string> = { up: "↑", down: "↓" };
@@ -95,7 +97,7 @@ export async function showBackgroundTasks(manager: BackgroundManager, ctx: Exten
 		const feedback = new Text("", 0, 0);
 		const detailBody = new Text("", 0, 0);
 		const keyHint = (key: string, action: string) => theme.style(key, { fg: "text", bold: true }) + theme.fg("dim", ` ${action}`);
-		const plain = (value: unknown) => stripTerminalSequences(String(value)).split("\n").map(replaceControlCharacters).join("\n");
+		const plain = (value: unknown) => plainText(String(value));
 
 		function detailText(task: NonNullable<typeof detail>): string {
 			let fields: [string, unknown][];
