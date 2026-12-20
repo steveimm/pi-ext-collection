@@ -3,12 +3,14 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+/** Expands a leading ~ to the home directory. */
+export const expandHome = (path: string) => path === "~" ? homedir() : /^~[/\\]/.test(path) ? join(homedir(), path.slice(2)) : path;
+
 export async function directorySuggestions(input: string, cwd: string): Promise<{ value: string; label: string }[]> {
 	const quote = input.startsWith('"') || input.startsWith("'") ? input[0]! : "";
 	let path = quote ? input.slice(1) : input;
 	if (quote && path.endsWith(quote)) path = path.slice(0, -1);
-	const absolute = (value: string) => resolve(cwd,
-		value === "~" ? homedir() : /^~[/\\]/.test(value) ? join(homedir(), value.slice(2)) : value);
+	const absolute = (value: string) => resolve(cwd, expandHome(value));
 	let directory = absolute(path);
 	let base: string;
 	let fragment = "";

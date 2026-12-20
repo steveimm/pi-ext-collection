@@ -7,7 +7,7 @@ import test from "node:test";
 import { RpcClient, SessionManager } from "@earendil-works/pi-coding-agent";
 
 const extensionPath = fileURLToPath(new URL("..", import.meta.url));
-const cliPath = process.env.PI_CHANGE_DIR_TEST_CLI ?? join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "cli.js");
+const cliPath = process.env.PI_CHANGE_DIR_TEST_CLI ?? join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "bundle", "cli.js");
 
 function assistant(text) {
 	return {
@@ -247,7 +247,7 @@ test("retains the original transcript if the destination disappears during the s
 
 test("replaces project MCP connections", {
 	timeout: 30000,
-	skip: !existsSync(join(dirname(cliPath), "extensions/mcp/index.js")),
+	skip: !existsSync(join(dirname(cliPath), "../extensions/mcp/index.js")),
 }, async t => {
 	const serverPath = fileURLToPath(new URL("fixtures/mcp-server.mjs", import.meta.url));
 	const { client, root, a, b, probe, events: rpcEvents } = await start(t, {

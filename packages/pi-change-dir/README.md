@@ -4,19 +4,11 @@ A [Pi](https://github.com/earendil-works/pi) extension that changes the working 
 
 ## Install
 
-After publication:
-
 ```bash
 pi install npm:@steveimm/pi-change-dir
 ```
 
-For local development, run from the repository root:
-
-```bash
-npm ci
-pi -e ./packages/pi-change-dir
-```
-
+Requires Pi 1.10.0 or later.
 Install globally or load with `-e` so `/cd` remains available after leaving the original project.
 An installation saved only in the original project's settings will not load in other projects.
 
@@ -37,7 +29,7 @@ Shell variables, wildcards, and shell commands are not expanded.
 
 Press **Tab** after `/cd ` to list directories in the current session directory.
 With a path, **Tab** lists children of an existing directory or completes a partial directory name.
-Use **Up/Down** to select a directory and **Tab** to insert it, then press **Tab** again to browse inside it.
+Use **Up**/**Down** to select a directory and **Tab** to insert it, then press **Tab** again to browse inside it.
 Press **Enter** to change directory.
 Completion quotes paths containing spaces and supports relative paths, absolute paths, `~`, and directory symlinks.
 
@@ -63,16 +55,17 @@ If another extension writes to the old transcript during shutdown, that file is 
 
 ## Development
 
-Run the checks from the repository root:
+From the repository root:
 
 ```bash
-npm run check
+npm run check --workspace=packages/pi-change-dir
 npm test --workspace=packages/pi-change-dir
 npm run test:terminal --workspace=packages/pi-change-dir
+pi -e ./packages/pi-change-dir
 ```
 
 The tests launch Pi with temporary projects and configuration, without model requests.
-Set `PI_CHANGE_DIR_TEST_CLI` to another Pi installation's `dist/cli.js` to test that version.
+Set `PI_CHANGE_DIR_TEST_CLI` to another Pi installation's `dist/bundle/cli.js` to test that version.
 The MCP test runs only when that version includes MCP support.
 Terminal tests require tmux and check completion in regular and fullscreen modes without model requests.
 

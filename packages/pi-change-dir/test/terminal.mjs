@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { until } from "../../../test/helpers.mjs";
 
 const extensionPath = fileURLToPath(new URL("..", import.meta.url));
-const cliPath = process.env.PI_CHANGE_DIR_TEST_CLI ?? join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "cli.js");
+const cliPath = process.env.PI_CHANGE_DIR_TEST_CLI ?? join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "bundle", "cli.js");
 const quote = value => `'${value.replace(/'/g, `'\\''`)}'`;
 
 async function run(mode) {

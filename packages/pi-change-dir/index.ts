@@ -1,8 +1,7 @@
 import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { SessionManager, type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import { registerDirectoryCompletions } from "./completions.js";
+import { expandHome, registerDirectoryCompletions } from "./completions.js";
 
 function resolveDirectory(input: string, cwd: string): string {
 	let path = input.trim();
@@ -13,10 +12,7 @@ function resolveDirectory(input: string, cwd: string): string {
 		path = path.slice(1, -1);
 	}
 	if (!path) throw new Error("Specify a directory after /cd.");
-	if (path === "~") path = homedir();
-	else if (path.startsWith("~/") || path.startsWith("~\\")) path = join(homedir(), path.slice(2));
-
-	const directory = realpathSync(resolve(cwd, path));
+	const directory = realpathSync(resolve(cwd, expandHome(path)));
 	if (!statSync(directory).isDirectory()) throw new Error(`Not a directory: ${directory}`);
 	accessSync(directory, constants.R_OK | constants.X_OK);
 	return directory;
@@ -45,7 +41,7 @@ function prepareSession(ctx: ExtensionCommandContext, directory: string): { path
 	const content = existsSync(source) ? readFileSync(source) : undefined;
 	const entries = ctx.sessionManager.getEntries();
 	const leafId = ctx.sessionManager.getLeafId();
-	const serialized = [{ ...header, cwd: directory }, ...entries].map((entry) => JSON.stringify(entry)).join("\n");
+	const serialized = [{ ...header, cwd: directory }, ...entries].map(entry => JSON.stringify(entry)).join("\n");
 	const fd = openSync(path, "wx", 0o600);
 	try {
 		try {
@@ -70,7 +66,7 @@ export default function (pi: ExtensionAPI) {
 	registerDirectoryCompletions(pi);
 
 	pi.registerCommand("cd", {
-		description: "Change directory and continue this session. Use /cd <path>, or /cd to show the current directory.",
+		description: "Change directory and continue this session, or show the current directory",
 		handler: async (args, ctx) => {
 			if (!args.trim()) {
 				ctx.ui.notify(`Current directory: ${ctx.cwd}`, "info");
@@ -105,12 +101,12 @@ export default function (pi: ExtensionAPI) {
 			try {
 				let notificationContext = ctx;
 				const result = await ctx.switchSession(move.path, {
-					withSession: async (next) => {
+					withSession: async next => {
 						notificationContext = next;
 						try {
 							if (existsSync(move.source)) {
 								if (!move.content || !readFileSync(move.source).equals(move.content)) {
-									next.ui.notify(`The old transcript changed during the switch and was kept at ${move.source}.`, "warning");
+									next.ui.notify(`The old transcript changed during the switch and was kept at ${move.source}`, "warning");
 								} else {
 									unlinkSync(move.source);
 								}
