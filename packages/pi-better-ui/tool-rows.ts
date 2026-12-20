@@ -5,7 +5,8 @@ type RenderCall = NonNullable<ToolRenderers["renderCall"]>;
 type RenderResult = NonNullable<ToolRenderers["renderResult"]>;
 type Context = Parameters<RenderCall>[2];
 
-const BUILTIN = new Set(["bash", "powershell", "read", "edit", "write", "grep", "find", "ls"]);
+// Pi's own tools. Other tools that draw their own call line keep their look.
+const PI_TOOLS = new Set(["bash", "powershell", "read", "edit", "write", "grep", "find", "ls", "codemode"]);
 const SHELLS = new Set(["bash", "powershell"]);
 // Same limits as Pi's generic tool rows.
 const COLLAPSED_ARGS_CHARS = 100;
@@ -28,8 +29,8 @@ function trimBlank(lines: readonly string[]): string[] {
 const barred = (lines: readonly string[], pad: string, theme: Theme, closes = true) =>
 	lines.map((line, index) => `${pad}${theme.fg("dim", closes && index === lines.length - 1 ? "╰" : "│")} ${line}`);
 
-/** Lines of a tool's own box, such as edit's header or diff, read at render time because the tool rebuilds the box. */
-const boxPart = (box: Box, part: "header" | "body"): Component => ({
+/** Lines of a tool's own call component, such as edit's diff or codemode's script, read at render time because the tool rebuilds it. */
+const boxPart = (box: Box | Container, part: "header" | "body"): Component => ({
 	render: width => (part === "header" ? box.children.slice(0, 1) : box.children.slice(1)).flatMap(child => child.render(width)),
 	invalidate: () => box.invalidate(),
 });
@@ -126,7 +127,7 @@ const previewResult: RenderResult = (result, options, theme) => {
 export function registerToolRows(pi: ExtensionAPI): void {
 	pi.registerToolRenderer((name, next) => {
 		const base = next();
-		if (base?.renderCall && !BUILTIN.has(name)) return base;
+		if (base?.renderCall && !PI_TOOLS.has(name)) return base;
 
 		const ownCall = base?.renderCall;
 		const ownResult = base?.renderResult ?? previewResult;
@@ -138,7 +139,9 @@ export function registerToolRows(pi: ExtensionAPI): void {
 				const icon = statusIcon(theme, context);
 				// Built-in call renderers also start the row's clock for the Elapsed line, so they always run.
 				const own = ownCall?.(args, theme, { ...context, lastComponent: SHELLS.has(name) ? undefined : unwrap(context.lastComponent) });
-				if (own instanceof Box) return new CallRow(own, boxPart(own, "header"), boxPart(own, "body"), icon, pad, theme, context.state);
+				if (own instanceof Box || own instanceof Container) {
+					return new CallRow(own, boxPart(own, "header"), boxPart(own, "body"), icon, pad, theme, context.state);
+				}
 				const line = SHELLS.has(name) ? new Text(shellText(name, args, theme), 0, 0)
 					: own ?? new Text(argsText(name, args, theme, context.expanded), 0, 0);
 				return new CallRow(line, line, undefined, icon, pad, theme, context.state);

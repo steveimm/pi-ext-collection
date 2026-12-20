@@ -127,7 +127,8 @@ A status icon starts each row, and the tool's output follows behind a dim bar th
 
 Built-in tools keep Pi's wording and output.
 Tools without their own call line show every argument, one per line when expanded with **Ctrl+O**.
-Tools that draw their own call line, such as codemode, keep their own look.
+Codemode shows its script and nested calls behind the same bar.
+Tools from other extensions that draw their own call line keep their own look.
 
 ## Development
 
