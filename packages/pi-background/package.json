@@ -1,6 +1,6 @@
 {
   "name": "@steveimm/pi-background",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Run background commands, checks, and reminders",
   "keywords": [
     "pi-package"

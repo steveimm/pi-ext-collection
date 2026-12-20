@@ -1,6 +1,6 @@
 {
   "name": "@steveimm/pi-better-ui",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Pin messages, keep prompts visible while scrolling, show response timing, draw compact tool rows, and show extension status in the input box",
   "keywords": [
     "pi-package"
