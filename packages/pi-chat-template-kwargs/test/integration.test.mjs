@@ -21,14 +21,18 @@ const ext = (await jiti.import("../index.ts")).default;
 // ---------- extension factory: commands + hooks ----------
 const handlers = new Map();
 const commands = new Map();
-ext({ on: (name, fn) => handlers.set(name, fn), registerCommand: (name, def) => commands.set(name, def) });
+const statuses = [];
+ext({
+	on: (name, fn) => handlers.set(name, fn),
+	registerCommand: (name, def) => commands.set(name, def),
+	events: { emit: (channel, data) => statuses.push([channel, data.key, data.text]) },
+});
 const command = commands.get("ctk");
 const before = handlers.get("before_provider_request");
 const sessionStart = handlers.get("session_start");
 assert.ok(command && before && sessionStart, "ctk command + hooks registered");
 
 const notifications = [];
-const statuses = [];
 const theme = {
 	fg: (color, text) => `<fg:${color}>${text}</fg>`,
 	bg: (color, text) => `<bg:${color}>${text}</bg>`,
@@ -39,7 +43,6 @@ const tui = { requestRender: () => {}, terminal: { rows: 40, columns: 200 } };
 let currentComponent = undefined;
 const baseUi = {
 	notify: (message, type) => notifications.push([message, type]),
-	setStatus: (key, text) => statuses.push([key, text]),
 	theme,
 	select: async () => undefined,
 	editor: async () => undefined,
@@ -63,10 +66,10 @@ test("session start reloads saved overrides; nothing active until enabled", asyn
 
 test("/ctk <override> makes one active, key-order independent", async () => {
 	await command.handler('{"b":2,"a":1}', ctx);
-	assert.deepEqual(last(notifications), ['chat_template_kwargs override is set to {"a":1,"b":2}', "info"]);
+	assert.deepEqual(last(notifications), ['Turned on chat_template_kwargs override {"a":1,"b":2}', "info"]);
 	const payload = { model: "m", chat_template_kwargs: { a: 99, y: 0 } };
 	assert.deepEqual(await before({ payload }, ctx), { model: "m", chat_template_kwargs: { a: 1, b: 2, y: 0 } }, "active override merged last, key by key");
-	assert.deepEqual(last(statuses), ["ctk", '<fg:accent>ctk: {"a":1,"b":2}</fg>']);
+	assert.deepEqual(last(statuses), ["pi-better-ui:input-status", "pi-chat-template-kwargs", 'ctk: {"a":1,"b":2}']);
 });
 
 test("non-matching provider is untouched", async () => {
@@ -84,14 +87,14 @@ test("TUI: toggle view shows state, space merges combinations, esc syncs status"
 		{ chat_template_kwargs: { a: 1, b: 9, c: true } }, "merged combination of both enabled items, later wins conflicts");
 	drive(["\x1b"]);
 	await toggleP;
-	assert.deepEqual(last(statuses), ["ctk", '<fg:accent>ctk: {"a":1,"b":9,"c":true}</fg>']);
+	assert.deepEqual(last(statuses), ["pi-better-ui:input-status", "pi-chat-template-kwargs", 'ctk: {"a":1,"b":9,"c":true}']);
 });
 
 test("/ctk off clears everything", async () => {
 	await command.handler("off", ctx);
-	assert.deepEqual(last(notifications), ["chat_template_kwargs override is turned off", "info"]);
+	assert.deepEqual(last(notifications), ["Turned off every chat_template_kwargs override.", "info"]);
 	assert.equal(await before({ payload: { chat_template_kwargs: { a: 99 } } }, ctx), undefined);
-	assert.deepEqual(last(statuses), ["ctk", undefined]);
+	assert.deepEqual(last(statuses), ["pi-better-ui:input-status", "pi-chat-template-kwargs", undefined]);
 });
 
 test("unknown argument is an error", async () => {
@@ -101,7 +104,7 @@ test("unknown argument is an error", async () => {
 
 test("argument completions list saved overrides and off", () => {
 	const completions = command.getArgumentCompletions("");
-	assert.ok(completions.some(c => c.value === "off" && c.description === "turn off override"));
+	assert.ok(completions.some(c => c.value === "off" && c.description === "Turn off every override"));
 	assert.ok(completions.some(c => c.value === '{"a":1,"b":2}'));
 });
 
@@ -122,7 +125,7 @@ test("TUI: delete the highlighted override, with in-view confirm", async () => {
 	const deleteP = command.handler("", ctx);
 	drive(["\x1b[B"]); // move to second item {"c":true,"b":9}
 	drive(["d"]);
-	assert.match(render(), /<fg:warning> Delete this override\?/, "in-view confirmation, house style");
+	assert.match(render(), /<fg:warning>Delete this override\?/, "in-view confirmation, house style");
 	drive(["\x1b"]); // cancel first
 	assert.equal(JSON.parse(readFileSync(file, "utf8")).length, 3, "cancel keeps the item");
 	drive(["d", "\r"]); // confirm
@@ -137,7 +140,7 @@ test("TUI: invalid draft stays in create mode with a warning", async () => {
 	drive(["n"]);
 	drive(['{', '"']);
 	drive(["\r"]);
-	assert.match(render(), /<fg:warning> Invalid JSON/, "warning shown for broken JSON");
+	assert.match(render(), /<fg:warning>Invalid JSON/, "warning shown for broken JSON");
 	drive(["\x1b"]); // back out, nothing saved
 	assert.equal(JSON.parse(readFileSync(file, "utf8")).length, 2);
 	drive(["\x1b"]);
@@ -148,7 +151,7 @@ test("broken file shape blocks /ctk with a load error", async () => {
 	writeFileSync(file, '{"a":1}', "utf8");
 	const freshHandlers = new Map();
 	const freshCommands = new Map();
-	ext({ on: (name, fn) => freshHandlers.set(name, fn), registerCommand: (name, def) => freshCommands.set(name, def) });
+	ext({ on: (name, fn) => freshHandlers.set(name, fn), registerCommand: (name, def) => freshCommands.set(name, def), events: { emit() {} } });
 	const printCtx = { ...ctx, mode: "print" };
 	notifications.length = 0;
 	await freshHandlers.get("session_start")({ reason: "startup" }, printCtx);

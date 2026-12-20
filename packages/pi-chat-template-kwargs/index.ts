@@ -1,4 +1,4 @@
-import { type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { canonicalize, isKwargs, loadOverrides, saveOverrides, OVERRIDES_FILE_PATH } from "./kwargs.js";
 import { CLEAR_OPTION, showOverrideSelector } from "./selector.js";
 
@@ -28,20 +28,18 @@ export default function (pi: ExtensionAPI) {
 		return Object.keys(merged).length === 0 ? undefined : merged;
 	}
 
-	function syncStatus(ctx: ExtensionContext): void {
+	// Shown in the input box border by pi-better-ui, like other extensions' state.
+	function syncStatus(): void {
 		const active = activeKwargs();
-		if (!active) {
-			ctx.ui.setStatus("ctk", undefined);
-			return;
-		}
-		const json = JSON.stringify(active);
-		const label = json.length > 30 ? `${json.slice(0, 30)}...` : json;
-		ctx.ui.setStatus("ctk", ctx.ui.theme.fg("accent", `ctk: ${label}`));
+		const json = active && JSON.stringify(active);
+		const text = json && `ctk: ${json.length > 30 ? `${json.slice(0, 30)}…` : json}`;
+		pi.events.emit("pi-better-ui:input-status", { key: "pi-chat-template-kwargs", text });
 	}
 
 	// The factory re-runs for every runtime, so the enabled items reset per session and the saved
 	// list must be reloaded here instead of only at startup.
 	pi.on("session_start", (_event, ctx) => {
+		syncStatus();
 		try {
 			overrides = loadOverrides();
 			loadError = undefined;
@@ -68,8 +66,8 @@ export default function (pi: ExtensionAPI) {
 		} catch (err) {
 			return `Invalid JSON: ${err instanceof Error ? err.message : err}`;
 		}
-		if (!isKwargs(parsed)) return "top level must be a JSON object";
-		if (overrides.some(override => canonicalize(override) === canonicalize(parsed))) return "This override already exists";
+		if (!isKwargs(parsed)) return "The override must be a JSON object.";
+		if (overrides.some(override => canonicalize(override) === canonicalize(parsed))) return "This override already exists.";
 		saveOverrides([...overrides, parsed]);
 		overrides = loadOverrides();
 		ctx.ui.notify(`Saved chat_template_kwargs override ${JSON.stringify(parsed)} to ${OVERRIDES_FILE_PATH}`, "info");
@@ -84,17 +82,17 @@ export default function (pi: ExtensionAPI) {
 		saveOverrides(overrides.filter(override => canonicalize(override) !== key));
 		overrides = loadOverrides();
 		enabledKeys.delete(key);
-		syncStatus(ctx);
+		syncStatus();
 		ctx.ui.notify(`Deleted chat_template_kwargs override ${json} from ${OVERRIDES_FILE_PATH}`, "info");
 	}
 
 	pi.registerCommand("ctk", {
-		description: "Override chat_template_kwargs as you define",
+		description: "Toggle, add, or delete chat_template_kwargs overrides",
 
 		getArgumentCompletions: (prefix) => {
 			const items = [...overrides.map(override => JSON.stringify(override)), CLEAR_OPTION]
 				.filter(value => value.startsWith(prefix))
-				.map(value => value === CLEAR_OPTION ? { value, label: value, description: "turn off override" } : { value, label: value });
+				.map(value => value === CLEAR_OPTION ? { value, label: value, description: "Turn off every override" } : { value, label: value });
 			return items.length > 0 ? items : null;
 		},
 
@@ -130,14 +128,14 @@ export default function (pi: ExtensionAPI) {
 					validateDraft: draft => createDraft(ctx, draft),
 					remove: value => removeOverride(ctx, value),
 				});
-				syncStatus(ctx);
+				syncStatus();
 				return;
 			}
 
 			if (arg === CLEAR_OPTION) {
 				enabledKeys.clear();
-				syncStatus(ctx);
-				ctx.ui.notify("chat_template_kwargs override is turned off", "info");
+				syncStatus();
+				ctx.ui.notify("Turned off every chat_template_kwargs override.", "info");
 				return;
 			}
 
@@ -147,8 +145,8 @@ export default function (pi: ExtensionAPI) {
 				return;
 			}
 			enabledKeys = new Set([canonicalize(match)]);
-			syncStatus(ctx);
-			ctx.ui.notify(`chat_template_kwargs override is set to ${JSON.stringify(match)}`, "info");
+			syncStatus();
+			ctx.ui.notify(`Turned on chat_template_kwargs override ${JSON.stringify(match)}`, "info");
 		},
 	});
 }

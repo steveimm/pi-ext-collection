@@ -58,10 +58,10 @@ test("list mode renders title, preview, bullets, separator, and hints", () => {
 	const view = open(items);
 	const out = view.lines();
 	assert.match(out, /<fg:accent><b>Chat template kwargs<\/b><\/fg>/, "title is accent bold");
-	assert.match(out, /<bg:selectedBg> __preview__/, "preview row is highlighted");
+	assert.match(out, /<bg:selectedBg>__preview__/, "preview row is highlighted");
 	assert.match(out, /● \{"a":1\}/, "enabled item has filled bullet");
 	assert.match(out, /○ \{"b":2\}/, "disabled item has hollow bullet");
-	assert.match(out, /─{200}/, "separator line");
+	assert.match(out, /─{196}/, "separator line");
 	assert.match(out, /<k:↑\/↓><fg:dim> select<\/fg> · <k:space><fg:dim> toggle<\/fg> · <k:n><fg:dim> new<\/fg> · <k:d><fg:dim> delete<\/fg> · <k:esc><fg:dim> close<\/fg>/, "list hints use house style");
 	assert.ok(!out.includes("ctrl+"), "no ctrl+ keys advertised");
 });
@@ -89,8 +89,8 @@ test("delete confirms in view: esc cancels, enter removes and refreshes the list
 	const view = open(items);
 	view.component.handleInput("d");
 	let out = view.lines();
-	assert.match(out, /<fg:warning> Delete this override\?/, "confirm asks with warning style");
-	assert.match(out, /<fg:text> \{"a":1\}<\/fg>/, "confirm shows the highlighted item");
+	assert.match(out, /<fg:warning>Delete this override\?/, "confirm asks with warning style");
+	assert.match(out, /<fg:text>\{"a":1\}<\/fg>/, "confirm shows the highlighted item");
 	assert.match(out, /<k:enter><fg:dim> delete<\/fg> · <k:esc><fg:dim> back<\/fg>/, "confirm hints use house style");
 	assert.ok(!out.includes("selectedBg"), "no preview row in confirm mode");
 	view.component.handleInput("\x1b");
@@ -112,8 +112,8 @@ test("create mode: no preview row, editor typing with cursor, invalid stays, val
 	let out = view.lines();
 	assert.ok(!out.includes("selectedBg"), "no preview row while creating");
 	const allLines = out.split("\n");
-	const instructionIndex = allLines.findIndex(line => line.includes("type the override value in valid JSON"));
-	const firstBorderIndex = allLines.findIndex(line => line.includes("─"));
+	const instructionIndex = allLines.findIndex(line => line.includes("Type the override as a JSON object"));
+	const firstBorderIndex = allLines.findIndex((line, index) => index > 0 && line.includes("─"));
 	assert.ok(instructionIndex >= 0, "instruction rendered");
 	assert.ok(instructionIndex < firstBorderIndex, "instruction sits on top of the input box");
 	assert.match(out, /<k:enter><fg:dim> save<\/fg> · <k:shift\+enter><fg:dim> newline<\/fg> · <k:esc><fg:dim> back<\/fg>/, "create hints use house style");
@@ -140,7 +140,7 @@ test("create mode rejects broken JSON and duplicates without saving", () => {
 	for (const ch of '{"c":3') view.component.handleInput(ch);
 	view.component.handleInput("\r");
 	let out = view.lines();
-	assert.match(out, /<fg:warning> Invalid JSON/, "invalid JSON shows warning and stays in create mode");
+	assert.match(out, /<fg:warning>Invalid JSON/, "invalid JSON shows warning and stays in create mode");
 	assert.ok(!out.includes("selectedBg"), "still no preview row while creating");
 
 	view.component.handleInput("\x1b"); // back to list, editor cleared
@@ -148,7 +148,7 @@ test("create mode rejects broken JSON and duplicates without saving", () => {
 	for (const ch of '{"a":1}') view.component.handleInput(ch);
 	view.component.handleInput("\r");
 	out = view.lines();
-	assert.match(out, /<fg:warning> This override already exists/, "duplicate rejected in view");
+	assert.match(out, /<fg:warning>This override already exists/, "duplicate rejected in view");
 	assert.equal(items.length, 1, "nothing saved for duplicate");
 	view.component.handleInput("\x1b");
 	assert.match(view.lines(), /● \{"a":1\}/, "esc backs out of create mode");
