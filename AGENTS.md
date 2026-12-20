@@ -81,6 +81,7 @@ Pin `devDependencies` to exact versions.
 - Tool rows follow [pi-better-ui](packages/pi-better-ui/README.md#tool-rows): no background, a status icon, the call line, and the output below it behind a `│` bar that ends in `╰`.
   A tool that draws its own call line sets `renderShell: "self"`, starts the line with the status icon, and pads it by `context.outputPad`.
   Its output goes below, behind a dim `│` in the icon's column, with `╰` on the row's last line.
+  The last line is a status line, not output: the duration, then notes that other extensions send for the call, such as `Took 0.0s · approved by user`.
 
 ## UI style
 
@@ -158,6 +159,16 @@ pi.events.emit("pi-better-ui:input-status", { key: "<package>", text: "auto mode
 ```
 
 Keep the text short and lowercase, and emit without `text` to remove it.
+
+### Tool call notes
+
+Add short facts about a tool call, such as how it was approved, to its status line through pi-better-ui:
+
+```ts
+pi.events.emit("pi-better-ui:tool-note", { toolCallId: event.toolCallId, key: "<package>", text: "approved by user" });
+```
+
+Keep the text short and lowercase, and use the words "approved" and "rejected" for decisions.
 
 ### Lists below the input box
 
