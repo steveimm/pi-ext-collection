@@ -105,6 +105,7 @@ Pin `devDependencies` to exact versions.
 | `border` | Dialog frames |
 | `text` in bold | Keys in hints |
 | `toolTitle`, `toolOutput` | Tool call lines and tool output |
+| `toolSuccessBg`, `toolErrorBg` | Backgrounds of added and removed lines in diffs |
 
 | Icon | Color | Meaning |
 | --- | --- | --- |
