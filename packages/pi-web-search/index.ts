@@ -2,6 +2,7 @@ import type { AgentToolResult, ExtensionAPI } from "@earendil-works/pi-coding-ag
 import { Type } from "typebox";
 import { ExaSearch } from "./exa.js";
 import { PageStore } from "./pages.js";
+import { registerWebSearchPrompt } from "./prompt.js";
 import { cleanText, validateSearch, WebError, type SearchProvider } from "./search.js";
 
 const ERROR_SCHEMA = Type.Object({ error: Type.Object({ code: Type.String(), message: Type.String() }) });
@@ -34,6 +35,8 @@ async function execute(signal: AbortSignal | undefined, operation: (signal: Abor
 export default function (pi: ExtensionAPI) {
 	let search: SearchProvider | undefined;
 	let pages: PageStore | undefined;
+	registerWebSearchPrompt(pi);
+
 	pi.on("session_shutdown", async () => {
 		await Promise.all([search?.close(), pages?.close()]);
 		search = undefined;
