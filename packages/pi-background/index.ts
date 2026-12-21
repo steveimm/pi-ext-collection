@@ -14,6 +14,7 @@ import { matchesKey } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { createManagedBash } from "./foreground.js";
 import { registerBackgroundHint } from "./hint.js";
+import { registerBackgroundPrompt } from "./prompt.js";
 import { attachBackgroundStatus } from "./status.js";
 import { renderUpdates, showBackgroundTasks } from "./ui.js";
 import { BackgroundManager, expandHome, resolveDirectory, type BackgroundEvent, type CommandOptions } from "./manager.js";
@@ -191,6 +192,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.registerTool(createManagedBash(current, shellOptions));
 	registerBackgroundHint(pi, () => manager);
+	registerBackgroundPrompt(pi);
 
 	pi.registerTool({
 		name: "bg_process",
