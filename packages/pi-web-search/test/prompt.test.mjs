@@ -1,24 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { registerWebSearchPrompt } from "../prompt.ts";
+import { createJiti } from "jiti";
 
-test("adds web search guidance only when EXA_API_KEY is unset", () => {
+const { default: extension } = await createJiti(import.meta.url).import("../index.ts");
+
+function searchSnippet() {
+	const tools = new Map();
+	extension({ registerTool: tool => tools.set(tool.name, tool), on() {} });
+	return tools.get("web_search").promptSnippet;
+}
+
+test("adds rate limit guidance to the web_search prompt line only when EXA_API_KEY is unset", () => {
 	const previous = process.env.EXA_API_KEY;
 	try {
-		const handlers = new Map();
-		registerWebSearchPrompt({ on: (name, handler) => handlers.set(name, handler) });
-		const handler = handlers.get("before_agent_start");
-
 		delete process.env.EXA_API_KEY;
-		const withoutKey = { systemPromptOptions: { sections: {} } };
-		assert.equal(handler(withoutKey), undefined);
-		assert.equal(typeof withoutKey.systemPromptOptions.sections.web_tool, "string");
-		assert.ok(withoutKey.systemPromptOptions.sections.web_tool.length > 0);
+		assert.match(searchSnippet(), /^Search the web .*rate_limited/);
 
 		process.env.EXA_API_KEY = "test-key";
-		const withKey = { systemPromptOptions: { sections: { web_tool: "stale" } } };
-		assert.equal(handler(withKey), undefined);
-		assert.equal(withKey.systemPromptOptions.sections.web_tool, undefined);
+		assert.match(searchSnippet(), /^Search the web /);
+		assert.doesNotMatch(searchSnippet(), /rate_limited/);
 	} finally {
 		if (previous === undefined) delete process.env.EXA_API_KEY;
 		else process.env.EXA_API_KEY = previous;

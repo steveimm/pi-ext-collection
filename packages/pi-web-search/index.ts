@@ -2,7 +2,6 @@ import type { AgentToolResult, ExtensionAPI } from "@earendil-works/pi-coding-ag
 import { Type } from "typebox";
 import { ExaSearch } from "./exa.js";
 import { PageStore } from "./pages.js";
-import { registerWebSearchPrompt } from "./prompt.js";
 import { cleanText, validateSearch, WebError, type SearchProvider } from "./search.js";
 
 const ERROR_SCHEMA = Type.Object({ error: Type.Object({ code: Type.String(), message: Type.String() }) });
@@ -12,6 +11,9 @@ const PAGE_FIELDS = {
 	url: Type.String(), title: Type.String(), fetched_at: Type.String(), total_chars: Type.Integer(),
 	next_offset: Type.Union([Type.Integer(), Type.Null()]),
 };
+
+const SEARCH_SNIPPET = "Search the web for current information and source URLs.";
+const RATE_LIMIT_GUIDANCE = "It has a rate limit. If it returns `rate_limited`, do not retry right away or in a loop. Continue with other work and retry after a while.";
 
 function result(value: NonNullable<AgentToolResult<undefined>["structuredContent"]>, text: string, isError = false): AgentToolResult<undefined> {
 	return { content: [{ type: "text", text }], details: undefined, structuredContent: value, ...(isError && { isError }) };
@@ -35,7 +37,6 @@ async function execute(signal: AbortSignal | undefined, operation: (signal: Abor
 export default function (pi: ExtensionAPI) {
 	let search: SearchProvider | undefined;
 	let pages: PageStore | undefined;
-	registerWebSearchPrompt(pi);
 
 	pi.on("session_shutdown", async () => {
 		await Promise.all([search?.close(), pages?.close()]);
@@ -48,7 +49,7 @@ export default function (pi: ExtensionAPI) {
 		label: "Web search",
 		description: `Search the web for pages relevant to a query. Returns titles, URLs, short excerpts, and publication dates when available.
 Use web_fetch to read a result before relying on details beyond its excerpt. Domain and publication-date filters narrow the search. An empty results array means no matches, while failures return error with code and message.`,
-		promptSnippet: "Search the web for current information and source URLs.",
+		promptSnippet: process.env.EXA_API_KEY?.trim() ? SEARCH_SNIPPET : `${SEARCH_SNIPPET} ${RATE_LIMIT_GUIDANCE}`,
 		parameters: Type.Object({
 			query: Type.String({ minLength: 1, maxLength: 1000, description: "Search question or keywords." }),
 			count: Type.Optional(Type.Integer({ minimum: 1, maximum: 15, description: "Maximum results. Defaults to 5." })),
