@@ -14,7 +14,6 @@ import { matchesKey } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { createManagedBash } from "./foreground.js";
 import { registerBackgroundHint } from "./hint.js";
-import { registerBackgroundPrompt } from "./prompt.js";
 import { attachBackgroundStatus } from "./status.js";
 import { renderUpdates, showBackgroundTasks } from "./ui.js";
 import { BackgroundManager, expandHome, resolveDirectory, type BackgroundEvent, type CommandOptions } from "./manager.js";
@@ -192,7 +191,6 @@ export default function (pi: ExtensionAPI) {
 
 	pi.registerTool(createManagedBash(current, shellOptions));
 	registerBackgroundHint(pi, () => manager);
-	registerBackgroundPrompt(pi);
 
 	pi.registerTool({
 		name: "bg_process",
@@ -210,6 +208,7 @@ Completion or failure automatically sends the result and saved instruction in a 
 Set instruction to describe what to do with the result. Process completion already sends a notification, so it does not need a separate watcher.
 
 In codemode, await the start call to obtain its ID. Once it returns, the process continues independently of the script. Do not add & to the command.`,
+		promptSnippet: "Run long, slow, or delayed shell commands in the background when you do not need the result immediately. Do not run `sleep` in the foreground just to wait, instead run the command in the background and finish the turn. Do not put polling, retry loops, or readiness and health checks in the command. Use `bg_watch` for those.",
 		parameters: Type.Object({
 			action: Type.Union([Type.Literal("start"), Type.Literal("list"), Type.Literal("read"), Type.Literal("stop")]),
 			id: Type.Optional(Type.String({ description: "Process ID returned by start." })),
@@ -247,6 +246,7 @@ Modes:
 Shell checks default to 30 seconds between checks and a 10-second timeout per check. Optional cwd selects their working directory.
 
 Notifications include the saved instruction and start a follow-up turn when the agent is idle. Delete active watchers when their goal or task is finished.`,
+		promptSnippet: "Set up a watcher that notifies you when a command succeeds (`until_success`), when its output changes (`on_change`), or on a timer (`interval`). Use it instead of polling or `sleep`, and delete it when it is no longer needed.",
 		parameters: Type.Union([
 			Type.Object({
 				...COMMAND_FIELDS,
